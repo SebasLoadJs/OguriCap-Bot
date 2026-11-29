@@ -1,3 +1,4 @@
+import { connectionState } from '../lib/connection-health.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
 
@@ -577,6 +578,8 @@ export async function yukiJadiBot(options) {
         }
       }, 180000)
       async function connectionUpdate(update) {
+        if (this !== sock) return
+        if (update?.connection) sock.oguriConnectionState = update.connection
         const { connection, lastDisconnect, isNewLogin, qr } = update
         const sessionDirBase = path.basename(resolvedSessionPath || pathYukiJadiBot || '')
         const stableKey = getStableSubbotKey(sock, sessionDirBase)
@@ -985,7 +988,7 @@ export async function yukiJadiBot(options) {
       setInterval(() => {
         try {
           const rs = getConnReadyState(sock)
-          const online = rs === ws.OPEN || Boolean(sock?.user) || Boolean(sock?.isInit)
+          const online = connectionState(sock) === 'connected'
           const subbotCode = String(sock?.subbotCode || path.basename(pathYukiJadiBot) || '').trim() || 'unknown'
 
           // Quitar de la lista global solo si realmente está cerrado.

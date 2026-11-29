@@ -1,3 +1,4 @@
+import { connectionState, readinessSnapshot } from '../../lib/connection-health.js'
 /**
  * api/routes/system.js — /api/system/* + /api/dashboard/* + /api/health
  * Extraído de lib/panel-api.js
@@ -19,9 +20,10 @@ export async function handleSystem({ req, res, url, panelDb }) {
     const siteKey = safeString(process.env.TURNSTILE_SITE_KEY || '').trim()
     const mem = process.memoryUsage()
     const dbOk = Boolean(global.db?.data)
-    const botConnected = global.stopped === 'open'
+    const botConnected = connectionState(global.conn, global.stopped) === 'connected'
     return json(res, 200, {
       status: 'ok',
+      readiness: readinessSnapshot({ conn: global.conn, reported: global.stopped, db: global.db, maintenance: panelDb?.systemConfig?.maintenanceMode }),
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       bot: botConnected ? 'connected' : 'disconnected',
@@ -130,7 +132,7 @@ export async function handleSystem({ req, res, url, panelDb }) {
   // ── GET /api/system/status ────────────────────────────────────────────────
   if (pathname === '/api/system/status' && method === 'GET') {
     return json(res, 200, {
-      bot: global.stopped === 'open' ? 'connected' : 'disconnected',
+      bot: connectionState(global.conn, global.stopped) === 'connected' ? 'connected' : 'disconnected',
       uptime: process.uptime(),
       memory: process.memoryUsage(),
       maintenanceMode: panelDb?.systemConfig?.maintenanceMode || false,

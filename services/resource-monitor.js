@@ -1,3 +1,4 @@
+import { connectionState, subbotConnectionCounts } from '../lib/connection-health.js';
 // Sistema de Monitoreo de Recursos en Tiempo Real
 
 import os from 'os';
@@ -360,22 +361,10 @@ class ResourceMonitor extends EventEmitter {
     const conn = global.conn;
     const db = global.db;
     
-    let connectionStatus = 'disconnected';
-    let phoneNumber = null;
-    let qrStatus = null;
-    
-    if (conn) {
-      if (conn.user) {
-        connectionStatus = 'connected';
-        phoneNumber = conn.user.jid?.split('@')[0] || null;
-      } else if (conn.qr) {
-        connectionStatus = 'qr_pending';
-        qrStatus = 'waiting_scan';
-      } else {
-        connectionStatus = 'connecting';
-      }
-    }
-    
+    const connectionStatus = connectionState(conn, global.stopped);
+    const phoneNumber = conn?.user?.jid?.split('@')[0] || null;
+    const qrStatus = connectionStatus === 'qr_pending' ? 'waiting_scan' : null;
+
     // Estadísticas de la base de datos
     let dbStats = {
       users: 0,
@@ -390,7 +379,7 @@ class ResourceMonitor extends EventEmitter {
     }
     
     // Subbots conectados
-    const subbots = Array.isArray(global.conns) ? global.conns.length : 0;
+    const subbots = subbotConnectionCounts(global.conns);
     
     return {
       connection: {
@@ -399,10 +388,7 @@ class ResourceMonitor extends EventEmitter {
         qrStatus
       },
       database: dbStats,
-      subbots: {
-        total: subbots,
-        connected: subbots // Simplificado por ahora
-      }
+      subbots
     };
   }
 

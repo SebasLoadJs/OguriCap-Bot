@@ -1,3 +1,4 @@
+import { readinessSnapshot } from '../lib/connection-health.js'
 /**
  * api/api.js — Servidor HTTP principal del panel
  * Reemplaza lib/panel-api.js
@@ -188,6 +189,13 @@ export async function startPanelApi({ port, host } = {}) {
       // Archivos estáticos
       if (method === 'GET' && (pathname.startsWith('/media/') || pathname.startsWith('/library/'))) {
         return serveStatic(req, res, pathname)
+      }
+
+      // Readiness is separate from HTTP liveness and does not perform database I/O.
+      if (pathname === '/api/ready' && method === 'GET') {
+        const state = readinessSnapshot({ conn: global.conn, reported: global.stopped,
+          db: global.db, maintenance: global.db?.data?.panel?.systemConfig?.maintenanceMode ?? global.db?.data?.systemConfig?.maintenanceMode })
+        return json(res, state.ready ? 200 : 503, state)
       }
 
       // Rate limiting global — excluir socket.io y endpoints de polling frecuente

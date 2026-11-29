@@ -1,3 +1,4 @@
+import { shouldReconnectMain, createReconnectGate } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
@@ -1315,8 +1316,12 @@ installPanelConsoleCapture()
 // ============================================
 // MANEJADOR DE ACTUALIZACIONES DE CONEXIÓN
 // ============================================
+const runMainReconnect = createReconnectGate()
 async function connectionUpdate(update) {
+  const sourceSocket = this
+  if (sourceSocket !== global.conn) return
   const { connection, lastDisconnect, isNewLogin, qr } = update
+  if (connection) sourceSocket.oguriConnectionState = connection
 
   // Actualizar estado global para el panel
   if (connection) {
@@ -1484,14 +1489,18 @@ async function connectionUpdate(update) {
       console.log(chalk.red(`→ (${code}) › Cierra la session Principal.`))
     }
 
-    // Reconexión con backoff exponencial para no martillar a WhatsApp
-    // (cientos de intentos seguidos con 405 pueden derivar en bloqueo temporal).
-    global.__mainReconnectAttempts = (global.__mainReconnectAttempts || 0) + 1
-    const attempt = global.__mainReconnectAttempts
-    const delayMs = Math.min(60000, 2000 * (2 ** Math.min(attempt - 1, 5))) + Math.floor(Math.random() * 1000)
-    console.log(chalk.yellow(`→ Reconectando el Bot Principal en ${Math.round(delayMs / 1000)}s (intento ${attempt})...`))
-    await new Promise((r) => setTimeout(r, delayMs))
-    await global.reloadHandler(true).catch(console.error)
+    // Never retry revoked/replaced sessions or stale events from a previous socket.
+    const eligible = () => shouldReconnectMain({ source: sourceSocket, current: global.conn,
+      state: global.stopped, manualDisconnect: global.panelApiMainDisconnect, reason })
+    if (!eligible()) return
+    await runMainReconnect(sourceSocket, async () => {
+      global.__mainReconnectAttempts = (global.__mainReconnectAttempts || 0) + 1
+      const attempt = global.__mainReconnectAttempts
+      const delayMs = Math.min(60000, 2000 * (2 ** Math.min(attempt - 1, 5))) + Math.floor(Math.random() * 1000)
+      console.log(chalk.yellow(`→ Reconectando el Bot Principal en ${Math.round(delayMs / 1000)}s (intento ${attempt})...`))
+      await new Promise(resolve => setTimeout(resolve, delayMs))
+      if (eligible()) await global.reloadHandler(true).catch(console.error)
+    })
   }
 
   if (connection) global.__panelLastConnState = connection

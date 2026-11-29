@@ -1,3 +1,4 @@
+import { connectionState } from '../../lib/connection-health.js'
 /**
  * api/routes/bot.js — /api/bot/* + /api/dashboard/*
  * Extraído de lib/panel-api.js
@@ -20,8 +21,8 @@ export async function handleBot({ req, res, url, panelDb }) {
   // ── GET /api/bot/status ───────────────────────────────────────────────────
   if (pathname === '/api/bot/status' && method === 'GET') {
     return json(res, 200, {
-      connected: global.stopped === 'open',
-      status: global.stopped === 'open' ? 'connected' : 'disconnected',
+      connected: connectionState(global.conn, global.stopped) === 'connected',
+      status: connectionState(global.conn, global.stopped) === 'connected' ? 'connected' : 'disconnected',
       isOn: panelDb?.botGlobalState?.isOn !== false,
       uptime: process.uptime(),
     })
@@ -30,8 +31,8 @@ export async function handleBot({ req, res, url, panelDb }) {
   // ── GET /api/bot/auth/status ──────────────────────────────────────────────
   if (pathname === '/api/bot/auth/status' && method === 'GET') {
     return json(res, 200, {
-      authenticated: global.stopped === 'open',
-      status: global.stopped === 'open' ? 'authenticated' : 'unauthenticated',
+      authenticated: connectionState(global.conn, global.stopped) === 'connected',
+      status: connectionState(global.conn, global.stopped) === 'connected' ? 'authenticated' : 'unauthenticated',
     })
   }
 
