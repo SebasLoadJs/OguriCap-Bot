@@ -1847,7 +1847,7 @@ async function filesInit() {
       const module = await import(file)
       global.plugins[filename] = module.default || module
     } catch (e) {
-      if (global.conn?.logger) global.conn.logger.error(e)
+      console.error('[Plugins] No se pudo cargar '+filename, e?.name || 'Error', e?.message || '')
       delete global.plugins[filename]
     }
   }
@@ -1868,7 +1868,9 @@ global.reload = async (_ev, filename) => {
     } else global.conn?.logger?.info(`new plugin - '${filename}'`)
     
     if (!existsSync(dir)) return
-    const err = syntaxerror(readFileSync(dir), filename, {
+    let source
+    try { source=readFileSync(dir) } catch(e) { if(e.code!=='ENOENT')console.warn('[Plugins] No se pudo leer '+filename,e.code);return }
+    const err = syntaxerror(source, filename, {
       sourceType: 'module',
       allowAwaitOutsideFunction: true,
     })

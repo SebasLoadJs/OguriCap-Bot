@@ -1,3 +1,5 @@
+import { permitsPrivateCommand, shouldRestrictPrivate } from './src/core/commands/private-policy.js'
+import { acquireMessageTurn } from './src/core/commands/message-queue.js'
 import {messageDiagnostic,diagnosticError} from './src/core/logging/diagnostics.js'
 import { logEvent } from './lib/logger.js'
 import { premiumStatus } from './lib/premium-engine.js'
@@ -8,7 +10,7 @@ import path, { join } from "path"
 import fs, { unwatchFile, watchFile } from "fs"
 import chalk from "chalk"
 import fetch from "node-fetch"
-import { matchCommandPrefix, processMessageBatch } from "./lib/command-dispatch.js"
+import { matchCommandPrefix, processMessageBatch, commandMatches, parseCommand } from "./lib/command-dispatch.js"
 import { randomUUID } from "node:crypto"
 import { renderCommandError, renderPermission, safeReact } from "./lib/oguri-ui.js"
 
@@ -16,11 +18,7 @@ import { renderCommandError, renderPermission, safeReact } from "./lib/oguri-ui.
 const baileys = await import("baileys")
 const proto = baileys.default?.proto || baileys.proto
 const areJidsSameUser = baileys.areJidsSameUser || baileys.default?.areJidsSameUser
-const isNumber = x => typeof x === "number" && !isNaN(x)
-const delay = ms => isNumber(ms) && new Promise(resolve => setTimeout(function () {
-  clearTimeout(this)
-  resolve()
-}, ms))
+const isNumber = Number.isFinite
 // Moved outside handler for better performance
 
 const getDayKey = (d = new Date()) => new Date(d).toISOString().slice(0, 10)
@@ -31,7 +29,7 @@ export async function handler(chatUpdate) {
   this.msgqueque = this.msgqueque || []
   this.uptime = this.uptime || Date.now()
   if (!Array.isArray(chatUpdate?.messages) || !chatUpdate.messages.length) return
-  this.pushMessage(chatUpdate.messages).catch(console.error)
+  Promise.resolve().then(()=>this.pushMessage(chatUpdate.messages)).catch(console.error)
   await processMessageBatch(chatUpdate, (update, message) => handleMessage.call(this, update, message), console.error)
 }
 
@@ -39,16 +37,17 @@ async function handleMessage(chatUpdate, m) {
   const conn = this
   const reference=randomUUID().slice(0,8), started=Date.now()
   const printEnabled=!global.opts?.noprint
+  let releaseTurn
   if(printEnabled)logEvent('MESSAGE_INGRESS',messageDiagnostic(m,conn,reference))
   try {
     if (global.db.data == null) await global.loadDatabase()
     m = smsg(this, m) || m
-    if (!m) return
+    if (!m?.sender || !m?.chat || !this.user?.jid) return
     if(printEnabled)logEvent('MESSAGE_RECEIVED',messageDiagnostic(m,conn,reference))
     m.exp = 0
     try {
       let user = global.db.data.users[m.sender]
-      if (typeof user !== "object") global.db.data.users[m.sender] = {}
+      if (!user || typeof user !== "object" || Array.isArray(user)) user = null
       if (user) {
         if (!("name" in user)) user.name = m.name
         if (!("exp" in user) || !isNumber(user.exp)) user.exp = 0
@@ -97,7 +96,7 @@ async function handleMessage(chatUpdate, m) {
         privateBlockWarns: 0
       }
       let chat = global.db.data.chats[m.chat]
-      if (typeof chat !== "object") global.db.data.chats[m.chat] = {}
+      if (!chat || typeof chat !== "object" || Array.isArray(chat)) chat = null
       if (chat) {
         if (!("isBanned" in chat)) chat.isBanned = false
         if (!("isMute" in chat)) chat.isMute = false;
@@ -134,7 +133,7 @@ async function handleMessage(chatUpdate, m) {
         gacha: true
       }
       let settings = global.db.data.settings[this.user.jid]
-      if (typeof settings !== "object") global.db.data.settings[this.user.jid] = {}
+      if (!settings || typeof settings !== "object" || Array.isArray(settings)) settings = null
       if (settings) {
         if (!("self" in settings)) settings.self = false
         if (!("jadibotmd" in settings)) settings.jadibotmd = true
@@ -248,14 +247,7 @@ async function handleMessage(chatUpdate, m) {
     // ANTI-PRIVADO (bloquea DM)
     // ============================================
     try {
-      const antiPrivateEnabled = Boolean(settings?.antiPrivate)
-      if (antiPrivateEnabled && !m.isGroup && !m.fromMe && !isOwner && !m.isBaileys) {
-        // Allowlist (colaboradores/devs)
-        try {
-          const allow = Array.isArray(settings?.antiPrivateAllowlist) ? settings.antiPrivateAllowlist : []
-          if (allow.some(j => j && areJidsSameUser(j, m.sender))) return
-        } catch { }
-
+      if (shouldRestrictPrivate({settings,group:m.isGroup,fromMe:m.fromMe,owner:isOwner,baileys:m.isBaileys,sender:m.sender,equals:areJidsSameUser})) {
         // Anti-Privado: por defecto bloquea comandos en privado,
         // pero permite comandos informativos.
         const allowCmd = new Set(['canal', 'channel'])
@@ -343,14 +335,13 @@ async function handleMessage(chatUpdate, m) {
       }
     } catch { }
 
-    if (opts["queque"] && m.text && !(isPrems)) {
-      const queque = this.msgqueque, time = 1000 * 5
-      const previousID = queque[queque.length - 1]
-      queque.push(m.id || m.key?.id)
-      setInterval(async function () {
-        if (queque.indexOf(previousID) === -1) clearInterval(this)
-        await delay(time)
-      }, time)
+    if (global.opts?.queque && m.text && !isPrems) {
+      try { releaseTurn = await acquireMessageTurn(conn) }
+      catch (error) {
+        logEvent('HANDLER_FAILED',{reference,...diagnosticError(error)})
+        await conn.reply(m.chat,'Estoy atendiendo otros mensajes. Inténtalo nuevamente en unos segundos.',m)
+        return
+      }
     }
 
     global.panelApiLastSeen = new Date().toISOString()
@@ -436,8 +427,8 @@ async function handleMessage(chatUpdate, m) {
       if (plugin.disabled) {
         // Si el mensaje viene de un comando que coincide con este plugin, responder con mensaje personalizado
         if (m.text && plugin.command) {
-          const isMatch = plugin.command instanceof RegExp ? plugin.command.test(m.text.slice(1).split(' ')[0]) :
-            Array.isArray(plugin.command) ? plugin.command.some(c => c === m.text.slice(1).split(' ')[0]) : false
+          const parsed = parseCommand(plugin.customPrefix || conn.prefix || global.prefix,m.text)
+          const isMatch = parsed && commandMatches(plugin.command,parsed.command)
           if (isMatch) {
             const cfg = global.db?.data?.disabledPlugins?.[name] ?? global.db?.data?.panel?.disabledPlugins?.[name]
             const msg = cfg?.message || `ꕥ El comando está desactivado temporalmente.`
@@ -513,21 +504,12 @@ async function handleMessage(chatUpdate, m) {
         continue
       }
       if ((usedPrefix = (match[0] || "")[0])) {
-        const noPrefix = m.text.replace(usedPrefix, "")
-        let [command, ...args] = noPrefix.trim().split(" ").filter(v => v)
-        args = args || []
-        let _args = noPrefix.trim().split(" ").slice(1)
-        let text = _args.join(" ")
-        command = (command || "").toLowerCase()
-        const fail = plugin.fail || global.dfail
-        const isAccept = plugin.command instanceof RegExp ?
-          plugin.command.test(command) :
-          Array.isArray(plugin.command) ?
-            plugin.command.some(cmd => cmd instanceof RegExp ?
-              cmd.test(command) : cmd === command) :
-            typeof plugin.command === "string" ?
-              plugin.command === command : false
-
+        const parsed = parseCommand(pluginPrefix,m.text)
+        if(!parsed)continue
+        const {noPrefix,command,args}=parsed
+        const _args=args.slice(),text=args.join(" ")
+        const fail=plugin.fail||global.dfail
+        if(!commandMatches(plugin.command,command))continue
 
         if (!isOwners && settings.self) return
 
@@ -541,7 +523,7 @@ async function handleMessage(chatUpdate, m) {
         // Bloquear comandos de mensajes con IDs de bots conocidos
         // PERO solo si el antibot NO está activo en este chat
         if (!chat?.antiBot && !isInteractiveReply && !m.fromMe) {
-          if ((m.id.startsWith("NJX-") || (m.id.startsWith("BAE5") && m.id.length === 16) || (m.id.startsWith("B24E") && m.id.length === 20))) {
+          if ((m.id?.startsWith("NJX-") || (m.id?.startsWith("BAE5") && m.id.length === 16) || (m.id?.startsWith("B24E") && m.id.length === 20))) {
             console.log('[HANDLER] Mensaje de bot detectado (antibot desactivado), ignorando')
             return
           }
@@ -559,7 +541,6 @@ async function handleMessage(chatUpdate, m) {
           }
         }
 
-        if (!isAccept) continue
         logEvent('COMMAND_MATCHED',{reference,plugin:name,command})
         m.plugin = name
         global.db.data.users[m.sender].commands++
@@ -592,12 +573,16 @@ async function handleMessage(chatUpdate, m) {
           if (m.text && user.banned && !isROwner) {
             const mensaje = `ꕥ Estas baneado/a, no puedes usar comandos en este bot!\n\n> ● *Razón ›* ${user.bannedReason}\n\n> ● Si este Bot es cuenta oficial y tienes evidencia que respalde que este mensaje es un error, puedes exponer tu caso con un moderador.`.trim()
             if (!primaryBotId || areJidsSameUser(primaryBotId, botId)) {
-              m.reply(mensaje)
+              await m.reply(mensaje)
               return
             }
           }
         }
-        if (!isOwners && !m.chat.endsWith('g.us') && !/code|p|ping|qr|estado|status|infobot|botinfo|report|reportar|invite|join|logout|suggest|help|menu|panel|reg|registro|register|miregistro|panelinfo|buscarcomando/gim.test(m.text)) return
+        if (!isOwners && !m.isGroup && !permitsPrivateCommand(command)) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'private_policy'})
+          await conn.reply(m.chat,'Este comando está disponible en grupos.',m)
+          return
+        }
         const adminMode = chat.modoadmin || false
         const allowInAdminMode = plugin?.allowInAdminMode === true
         const wa = plugin.botAdmin || plugin.admin || plugin.group || plugin || noPrefix || pluginPrefix || m.text.slice(0, 1) === pluginPrefix || plugin.command
@@ -748,13 +733,9 @@ async function handleMessage(chatUpdate, m) {
   } catch (err) {
     logEvent('HANDLER_FAILED',{reference,...diagnosticError(err)})
   } finally {
-    if (global.opts?.queque && m?.text) {
-      const quequeIndex = this.msgqueque.indexOf(m.id || m.key.id)
-      if (quequeIndex !== -1)
-        this.msgqueque.splice(quequeIndex, 1)
-    }
+    releaseTurn?.()
     const user = global.db?.data?.users?.[m?.sender]
-    if (user && Number.isFinite(m?.exp)) user.exp += m.exp
+    if (user && Number.isFinite(m?.exp)) user.exp = (Number.isFinite(user.exp)?user.exp:0)+m.exp
     if(printEnabled)logEvent('MESSAGE_FINISHED',{...messageDiagnostic(m,conn,reference,{}),durationMs:Date.now()-started})
   }
 }
