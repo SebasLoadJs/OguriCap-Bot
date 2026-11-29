@@ -5,6 +5,7 @@ import path, { join } from "path"
 import fs, { unwatchFile, watchFile } from "fs"
 import chalk from "chalk"
 import fetch from "node-fetch"
+import { matchCommandPrefix, processMessageBatch } from "./lib/command-dispatch.js"
 
 
 const baileys = await import("baileys")
@@ -16,7 +17,7 @@ const delay = ms => isNumber(ms) && new Promise(resolve => setTimeout(function (
   resolve()
 }, ms))
 // Moved outside handler for better performance
-const strRegex = (str) => str.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&")
+
 const getDayKey = (d = new Date()) => new Date(d).toISOString().slice(0, 10)
 
 // Canal gate/verificacion removido
@@ -24,11 +25,13 @@ const getDayKey = (d = new Date()) => new Date(d).toISOString().slice(0, 10)
 export async function handler(chatUpdate) {
   this.msgqueque = this.msgqueque || []
   this.uptime = this.uptime || Date.now()
-  const conn = this
-  if (!chatUpdate) return
+  if (!Array.isArray(chatUpdate?.messages) || !chatUpdate.messages.length) return
   this.pushMessage(chatUpdate.messages).catch(console.error)
-  let m = chatUpdate.messages[chatUpdate.messages.length - 1]
-  if (!m) return
+  await processMessageBatch(chatUpdate, (update, message) => handleMessage.call(this, update, message), console.error)
+}
+
+async function handleMessage(chatUpdate, m) {
+  const conn = this
   if (global.db.data == null) await global.loadDatabase()
   try {
     m = smsg(this, m) || m
@@ -460,16 +463,7 @@ export async function handler(chatUpdate) {
           continue
         }
       const pluginPrefix = plugin.customPrefix || conn.prefix || global.prefix
-      const match = (pluginPrefix instanceof RegExp ?
-        [[pluginPrefix.exec(m.text), pluginPrefix]] :
-        Array.isArray(pluginPrefix) ?
-          pluginPrefix.map(prefix => {
-            const regex = prefix instanceof RegExp ?
-              prefix : new RegExp(strRegex(prefix))
-            return [regex.exec(m.text), regex]
-          }) : typeof pluginPrefix === "string" ?
-            [[new RegExp(strRegex(pluginPrefix)).exec(m.text), new RegExp(strRegex(pluginPrefix))]] :
-            [[[], new RegExp]]).find(prefix => prefix[1])
+      const match = matchCommandPrefix(pluginPrefix, m.text)
 
       // EJECUTAR plugin.before (aquí se ejecuta el antibot)
       if (!skipAllAndBefore && typeof plugin.before === "function") {
