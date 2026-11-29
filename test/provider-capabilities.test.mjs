@@ -31,3 +31,21 @@ test('polls and future events validate inputs', () => {
   assert.throws(() => buildEvent('Reunión','',1000,1000000))
   assert.equal(inspectWhatsAppCapabilities(null).liveDeliveryVerified,false)
 })
+
+test('protocol probes reject unsupported nested interactive formats', () => {
+  const codec = {
+    fromObject: value => value,
+    encode: () => ({ finish: () => Buffer.from([1]) }),
+    decode: () => ({ interactiveMessage: {} })
+  }
+  const result = inspectWhatsAppCapabilities({ Message: codec })
+  assert.equal(result.nativeFlow, false)
+  assert.equal(result.carousel, false)
+})
+test('protocol probes verify nested payloads survive the actual Baileys codec', async () => {
+  const { proto } = await import('baileys')
+  const result = inspectWhatsAppCapabilities(proto)
+  assert.equal(result.nativeFlow, true)
+  assert.equal(result.carousel, true)
+  assert.equal(result.liveDeliveryVerified, false)
+})

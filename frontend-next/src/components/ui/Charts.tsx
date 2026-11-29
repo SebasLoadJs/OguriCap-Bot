@@ -347,7 +347,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
 
   const points = data
     .map((v, i) => {
-      const x = (i / (data.length - 1)) * 80;
+      const x = data.length === 1 ? 40 : (i / (data.length - 1)) * 80;
       const y = 24 - ((v - min) / range) * 24;
       return `${x},${y}`;
     })
@@ -355,16 +355,17 @@ export const Sparkline: React.FC<SparklineProps> = ({
 
   return (
     <svg width={80} height={24}>
-      <motion.polyline
+      <polyline
         points={points}
         fill="none"
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 1.2, ease: 'easeOut' }}
-      />
+        pathLength={1}
+        strokeDasharray="1"
+      >
+        <animate attributeName="stroke-dashoffset" from="1" to="0" dur="1.2s" fill="freeze" />
+      </polyline>
     </svg>
   );
 };

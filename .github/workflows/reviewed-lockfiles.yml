@@ -1,4 +1,4 @@
-name: Validate and promote reviewed lockfiles
+name: Validate and promote reviewed lockfiles (chart compatibility)
 on:
   push:
     branches: [dev]
