@@ -20,6 +20,10 @@ jobs:
       - name: Check tracked JavaScript syntax
         run: |
           git ls-files -z -- '*.js' '*.mjs' '*.cjs' ':!frontend-next/**' | xargs -0 -r -n 1 node --check
+      - name: Install multimedia tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Inspect WhatsApp protocol capabilities
+        run: node scripts/check-whatsapp-capabilities.mjs
       - name: Run bot tests
         run: npm test
 
