@@ -1,3 +1,4 @@
+import {diagnosticText} from './diagnostics.js'
 import pino from 'pino'
 import pretty from 'pino-pretty'
 import {Chalk} from 'chalk'
@@ -7,7 +8,13 @@ const definitions=Object.freeze({
  PLUGINS_LOADED:{level:'info',category:'Core',message:'Registro de plugins cargado'},
  COMMAND_COMPLETED:{level:'info',category:'Commands',message:'Comando completado'},
  COMMAND_FAILED:{level:'error',category:'Commands',message:'Comando fallido'},
- MESSAGE_RECEIVED:{level:'debug',category:'WhatsApp',message:'Mensaje recibido'}
+ MESSAGE_RECEIVED:{level:'debug',category:'WhatsApp',message:'Mensaje normalizado'},
+ MESSAGE_INGRESS:{level:'debug',category:'WhatsApp',message:'Mensaje entregado por Baileys'},
+ MESSAGE_FINISHED:{level:'trace',category:'Dispatcher',message:'Procesamiento finalizado'},
+ COMMAND_MATCHED:{level:'debug',category:'Dispatcher',message:'Comando reconocido'},
+ COMMAND_STARTED:{level:'debug',category:'Commands',message:'Ejecutando comando'},
+ COMMAND_BLOCKED:{level:'debug',category:'Dispatcher',message:'Comando bloqueado'},
+ HANDLER_FAILED:{level:'error',category:'Dispatcher',message:'Error de procesamiento'}
 })
 const levels=new Set(['trace','debug','info','warn','error','fatal','silent'])
 const types=new Set(['conversation','extendedTextMessage','imageMessage','videoMessage','audioMessage','stickerMessage','documentMessage','contactMessage','contactsArrayMessage','reactionMessage','protocolMessage','pollCreationMessage','interactiveResponseMessage'])
@@ -34,15 +41,32 @@ export function sanitizeEvent(code,context={}){
   if(name)safe.pushname=name
  }
  if(code==='PLUGINS_LOADED'&&isCount(context.count))safe.count=context.count
- if(code==='COMMAND_COMPLETED'||code==='COMMAND_FAILED'){
+ if(typeof context.reference==='string'&&/^[a-f0-9]{8}$/.test(context.reference))safe.reference=context.reference
+ if(isCount(context.durationMs))safe.durationMs=context.durationMs
+ if(['COMMAND_COMPLETED','COMMAND_FAILED','COMMAND_MATCHED','COMMAND_STARTED','COMMAND_BLOCKED'].includes(code)){
   if(typeof context.plugin==='string'&&/^[a-zA-Z0-9_-]{1,80}\.js$/.test(context.plugin))safe.plugin=context.plugin
   if(typeof context.reference==='string'&&/^[a-f0-9]{8}$/.test(context.reference))safe.reference=context.reference
   if(isCount(context.durationMs))safe.durationMs=context.durationMs
  }
- if(code==='MESSAGE_RECEIVED'){
+ if(['COMMAND_COMPLETED','COMMAND_FAILED','COMMAND_MATCHED','COMMAND_STARTED','COMMAND_BLOCKED'].includes(code)){
+  if(typeof context.command==='string'&&/^[\p{L}\p{N}_-]{1,40}$/u.test(context.command))safe.command=context.command
+ }
+ if(code==='COMMAND_BLOCKED'&&['owner','rowner','premium','group','admin','botAdmin','private_policy','admin_mode','self_mode','primary_bot','antibot','group_disabled','user_banned'].includes(context.reason))safe.reason=context.reason
+ if(['MESSAGE_RECEIVED','MESSAGE_INGRESS','MESSAGE_FINISHED'].includes(code)){
   safe.chatType=context.chatType==='group'?'group':'private'
   safe.instance=context.instance==='subbot'?'subbot':'main'
   safe.messageType=types.has(context.messageType)?context.messageType:'other'
+  if(code!=='MESSAGE_FINISHED'){
+   if(typeof context.sender==='string'&&/^\d{1,20}(?::\d+)?@(s\.whatsapp\.net|lid)$/.test(context.sender))safe.sender=context.sender
+   const pushname=cleanName(context.pushname);if(pushname)safe.pushname=pushname
+   const preview=diagnosticText(context.preview);if(preview)safe.preview=preview
+  }
+ }
+ if(['COMMAND_FAILED','HANDLER_FAILED'].includes(code)){
+  if(typeof context.errorType==='string'&&/^[a-zA-Z0-9_]{1,60}$/.test(context.errorType))safe.errorType=context.errorType
+  if(typeof context.errorCode==='string'&&/^[A-Z0-9_]{1,40}$/.test(context.errorCode))safe.errorCode=context.errorCode
+  const detail=diagnosticText(context.detail);if(detail)safe.detail=detail
+  const frames=diagnosticText(context.frames,1000);if(frames)safe.frames=frames
  }
  return {eventCode:code,category:definition.category,severity:definition.level,message:definition.message,context:safe}
 }
@@ -74,7 +98,8 @@ export function createOguriLogger({level=process.env.LOG_LEVEL||'info',format=pr
     const record={...event,timestamp:new Date(raw.time).toISOString()}
     // Keep authenticated account identity in local terminal/JSON output only.
     // Existing panel session records continue to use their own authorization.
-    const retained=record.eventCode==='SESSION_CONNECTED'?{...record,context:{instance:record.context.instance}}:record
+    const {phone,pushname,sender,preview,detail,frames,...sharedContext}=record.context
+    const retained={...record,context:sharedContext}
     ring.push(retained);if(ring.length>capacity)ring.shift()
     for(const listener of listeners){try{listener(structuredClone(retained))}catch{}}
     if(blocked){dropped++;return}

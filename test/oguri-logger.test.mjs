@@ -45,3 +45,16 @@ test('connection details appear locally but are excluded from shared history and
  assert.deepEqual(observed[0].context,{instance:'subbot'})
  log.close()
 })
+
+test('diagnostic previews and errors are local, bounded and absent from retained records',()=>{
+ const lines=[],seen=[],stream=new Writable({write(chunk,enc,cb){lines.push(String(chunk));cb()}})
+ const log=createOguriLogger({format:'json',stream,level:'trace',onEvent:e=>seen.push(e)})
+ log.event('MESSAGE_RECEIVED',{reference:'deadbeef',sender:'595981000000@s.whatsapp.net',pushname:'Tester',preview:'#ping token=secret',messageType:'conversation'})
+ log.event('HANDLER_FAILED',{reference:'deadbeef',errorType:'TypeError',detail:'provider failed token=secret'})
+ assert.match(lines[0],/#ping/)
+ assert.match(lines[1],/provider failed/)
+ assert.ok(!lines.join('').includes('token=secret'))
+ assert.ok(!JSON.stringify(seen).includes('#ping'))
+ assert.ok(!JSON.stringify(log.recent()).includes('provider failed'))
+ log.close()
+})

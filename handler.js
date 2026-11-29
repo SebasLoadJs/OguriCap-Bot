@@ -1,3 +1,4 @@
+import {messageDiagnostic,diagnosticError} from './src/core/logging/diagnostics.js'
 import { logEvent } from './lib/logger.js'
 import { premiumStatus } from './lib/premium-engine.js'
 import { smsg } from "./lib/simple.js"
@@ -36,10 +37,14 @@ export async function handler(chatUpdate) {
 
 async function handleMessage(chatUpdate, m) {
   const conn = this
-  if (global.db.data == null) await global.loadDatabase()
+  const reference=randomUUID().slice(0,8), started=Date.now()
+  const printEnabled=!global.opts?.noprint
+  if(printEnabled)logEvent('MESSAGE_INGRESS',messageDiagnostic(m,conn,reference))
   try {
+    if (global.db.data == null) await global.loadDatabase()
     m = smsg(this, m) || m
     if (!m) return
+    if(printEnabled)logEvent('MESSAGE_RECEIVED',messageDiagnostic(m,conn,reference))
     m.exp = 0
     try {
       let user = global.db.data.users[m.sender]
@@ -341,7 +346,7 @@ async function handleMessage(chatUpdate, m) {
     if (opts["queque"] && m.text && !(isPrems)) {
       const queque = this.msgqueque, time = 1000 * 5
       const previousID = queque[queque.length - 1]
-      queque.push(m.id || m.key.id)
+      queque.push(m.id || m.key?.id)
       setInterval(async function () {
         if (queque.indexOf(previousID) === -1) clearInterval(this)
         await delay(time)
@@ -555,6 +560,7 @@ async function handleMessage(chatUpdate, m) {
         }
 
         if (!isAccept) continue
+        logEvent('COMMAND_MATCHED',{reference,plugin:name,command})
         m.plugin = name
         global.db.data.users[m.sender].commands++
         // Compat UI: exponer conteo de comandos por usuario
@@ -597,30 +603,37 @@ async function handleMessage(chatUpdate, m) {
         const wa = plugin.botAdmin || plugin.admin || plugin.group || plugin || noPrefix || pluginPrefix || m.text.slice(0, 1) === pluginPrefix || plugin.command
         if (adminMode && !allowInAdminMode && !isOwner && m.isGroup && !isAdmin && wa) return
         if (plugin.rowner && plugin.owner && !(isROwner || isOwner)) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'owner'})
           await fail("owner", m, this, command)
           continue
         }
         if (plugin.rowner && !isROwner) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'rowner'})
           await fail("rowner", m, this, command)
           continue
         }
         if (plugin.owner && !isOwner) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'owner'})
           await fail("owner", m, this, command)
           continue
         }
         if (plugin.premium && !isPrems) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'premium'})
           await fail("premium", m, this, command)
           continue
         }
         if (plugin.group && !m.isGroup) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'group'})
           await fail("group", m, this, command)
           continue
         }
         if (plugin.botAdmin && !isBotAdmin) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'botAdmin'})
           await fail("botAdmin", m, this, command)
           continue
         }
         if (plugin.admin && !isAdmin) {
+          logEvent('COMMAND_BLOCKED',{reference,plugin:name,command,reason:'admin'})
           await fail("admin", m, this, command)
           continue
         }
@@ -653,6 +666,7 @@ async function handleMessage(chatUpdate, m) {
           settings
         }
         const commandStart = Date.now()
+        logEvent('COMMAND_STARTED',{reference,plugin:name,command})
         let commandSuccess = true
         let commandErrorMsg = null
         let commandErrorRef = null
@@ -673,7 +687,7 @@ async function handleMessage(chatUpdate, m) {
           }
         } finally {
           const responseTime = Date.now() - commandStart
-          logEvent(commandSuccess?'COMMAND_COMPLETED':'COMMAND_FAILED',{plugin:name,reference:commandErrorRef,durationMs:responseTime})
+          logEvent(commandSuccess?'COMMAND_COMPLETED':'COMMAND_FAILED',{plugin:name,command,reference:commandErrorRef||reference,durationMs:responseTime,...(commandSuccess?{}:diagnosticError(m.error))})
           // Logging y métricas reales para el panel (comandos)
           setImmediate(() => {
             try {
@@ -732,30 +746,16 @@ async function handleMessage(chatUpdate, m) {
       }
     }
   } catch (err) {
-    console.error(err)
+    logEvent('HANDLER_FAILED',{reference,...diagnosticError(err)})
   } finally {
-    if (opts["queque"] && m.text) {
+    if (global.opts?.queque && m?.text) {
       const quequeIndex = this.msgqueque.indexOf(m.id || m.key.id)
       if (quequeIndex !== -1)
         this.msgqueque.splice(quequeIndex, 1)
     }
-    let user = global.db.data.users[m.sender]
-    if (m) {
-      if (m.sender && user) {
-        user.exp += m.exp
-      }
-    }
-    // Non-blocking print
-    if (!opts["noprint"]) {
-      setImmediate(async () => {
-        try {
-          const printModule = await import("./lib/print.js")
-          await printModule.default(m, this)
-        } catch (err) {
-          console.warn(err)
-        }
-      })
-    }
+    const user = global.db?.data?.users?.[m?.sender]
+    if (user && Number.isFinite(m?.exp)) user.exp += m.exp
+    if(printEnabled)logEvent('MESSAGE_FINISHED',{...messageDiagnostic(m,conn,reference,{}),durationMs:Date.now()-started})
   }
 }
 

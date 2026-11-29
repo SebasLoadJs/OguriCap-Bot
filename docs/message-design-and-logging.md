@@ -6,3 +6,8 @@ Logging references: SebasLoadJs/NyxLink v5.3 src/logging/PinoEngine.ts, AuroraPr
 
 
 Connection events retain the authenticated account's full phone number and WhatsApp pushname in local terminal/JSON logs, distinguishing main and subbot. A LID is not a phone number; missing identity stays unavailable. Control characters are removed from names. The new shared log history and panel subscribers receive only the instance type for this event; the existing authorized session views and records are unchanged. No message content or credentials are added. Operators should restrict access to local logs and any log collectors.
+
+
+## Diagnostic modes
+
+LOG_LEVEL=debug shows ingress, normalization, recognized commands, selected permission blocks, execution start and outcome; trace adds completion of each message. Correlation is an ephemeral reference; command errors may additionally have a separate error reference. LOG_DIAGNOSTIC_CONTENT=1 plus LOG_DIAGNOSTIC_CHAT set to the exact consenting test chat JID enables bounded local text previews, sender and pushname. LOG_DIAGNOSTIC_ERRORS=1 adds bounded local exception summaries and stack locations. Neither content nor detail is retained by the new ring/subscribers. Redaction is best-effort, not a guarantee; restrict access to local output and disable after troubleshooting. Docker logs or external stdout collectors may persist local diagnostics. No raw protobuf, credentials, media or arbitrary provider payloads. Not all early exits or send/transport acknowledgments are instrumented yet. Keep operational session numbers/pushnames.
