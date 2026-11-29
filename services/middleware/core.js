@@ -59,13 +59,13 @@ export function withCors(req, res) {
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 function parseCookies(req) {
-  const cookies = {}
+  const cookies = Object.create(null)
   for (const part of String(req.headers.cookie || '').split(';')) {
     const idx = part.indexOf('=')
     if (idx < 0) continue
     const k = part.slice(0, idx).trim()
     const v = part.slice(idx + 1).trim()
-    if (k) cookies[k] = decodeURIComponent(v)
+    if (k) { try { cookies[k] = decodeURIComponent(v) } catch {} }
   }
   return cookies
 }
@@ -82,13 +82,13 @@ export function getTokenFromRequest(req, url) {
 export function verifyJwt(token) {
   const secret = String(process.env.JWT_SECRET || '').trim()
   if (!secret) throw new Error('JWT_SECRET no configurado')
-  return jwt.verify(token, secret)
+  return jwt.verify(token, secret, { algorithms: ['HS256'] })
 }
 
 export function signJwt(payload, expiresIn = '7d') {
   const secret = String(process.env.JWT_SECRET || '').trim()
   if (!secret) throw new Error('JWT_SECRET no configurado')
-  return jwt.sign(payload, secret, { expiresIn })
+  return jwt.sign(payload, secret, { expiresIn, algorithm: 'HS256' })
 }
 
 export async function getJwtAuth(req) {
@@ -106,7 +106,7 @@ export async function getJwtAuth(req) {
           'SELECT 1 FROM token_blacklist WHERE jti = $1 AND expires_at > NOW() LIMIT 1', [jti]
         )
         if (rows.length > 0) return { ok: false, status: 401, error: 'Token revocado' }
-      } catch {}
+      } catch { return { ok: false, status: 503, error: 'No se pudo verificar la sesión' } }
     }
 
     if (!username) return { ok: false, status: 403, error: 'Token inválido' }
@@ -120,6 +120,7 @@ export async function getJwtAuth(req) {
       } catch {}
     }
     if (!user) return { ok: false, status: 401, error: 'Usuario no autenticado' }
+    if (user.activo === false) return { ok: false, status: 403, error: 'Cuenta desactivada' }
     return { ok: true, user, decoded, usuarios }
   } catch {
     return { ok: false, status: 403, error: 'Token inválido' }
@@ -132,7 +133,7 @@ export function getUserFromToken(token) {
     const username = decoded?.username
     if (!username) return null
     const usuarios = global.db?.data?.usuarios || {}
-    return Object.values(usuarios).find(u => u?.username === username) || null
+    return Object.values(usuarios).find(u => u?.username === username && u.activo !== false) || null
   } catch { return null }
 }
 

@@ -15,6 +15,9 @@ export async function handleBot({ req, res, url, panelDb }) {
 
   // ── GET /api/bot/config ───────────────────────────────────────────────────
   if (pathname === '/api/bot/config' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     return json(res, 200, panelDb?.botConfig || {})
   }
 
@@ -48,7 +51,10 @@ export async function handleBot({ req, res, url, panelDb }) {
 
   // ── POST /api/bot/send ────────────────────────────────────────────────────
   if (pathname === '/api/bot/send' && method === 'POST') {
-    if (!global.conn) return json(res, 503, { error: 'Bot no conectado' })
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
+    if (connectionState(global.conn, global.stopped) !== 'connected') return json(res, 503, { error: 'Bot no conectado' })
     const body = await readJson(req)
     const jid = safeString(body?.jid || body?.to || '').trim()
     const message = safeString(body?.message || body?.text || '').trim()
@@ -57,11 +63,14 @@ export async function handleBot({ req, res, url, panelDb }) {
     try {
       const result = await global.conn.sendMessage(jid, { text: message })
       return json(res, 200, { success: true, messageId: result?.key?.id })
-    } catch (err) { return json(res, 500, { error: err?.message || 'Error al enviar mensaje' }) }
+    } catch (err) { return json(res, 500, { error: 'Error al enviar mensaje' }) }
   }
 
   // ── POST /api/bot/broadcast ───────────────────────────────────────────────
   if (pathname === '/api/bot/broadcast' && method === 'POST') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     if (!global.conn) return json(res, 503, { error: 'Bot no conectado' })
     const body = await readJson(req)
     const jids = Array.isArray(body?.jids) ? body.jids : []
@@ -74,7 +83,7 @@ export async function handleBot({ req, res, url, panelDb }) {
         const r = await global.conn.sendMessage(jid, { text: message })
         results.push({ jid, success: true, messageId: r?.key?.id })
         await new Promise(r => setTimeout(r, 500))
-      } catch (err) { results.push({ jid, success: false, error: err?.message }) }
+      } catch (err) { results.push({ jid, success: false, error: 'Error al enviar mensaje' }) }
     }
     return json(res, 200, { success: true, results, sent: results.filter(r => r.success).length, total: jids.length })
   }
@@ -171,6 +180,9 @@ export async function handleBot({ req, res, url, panelDb }) {
 
   // ── GET /api/dashboard/recent-activity ───────────────────────────────────
   if (pathname === '/api/dashboard/recent-activity' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const limit = clampInt(url.searchParams.get('limit'), { min: 1, max: 50, fallback: 10 })
       const realTimeData = (await import('../real-time-data.js')).default
@@ -183,6 +195,7 @@ export async function handleBot({ req, res, url, panelDb }) {
   if (pathname === '/api/bot/auth/pair' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     const phoneNumber = safeString(body?.phoneNumber || '').replace(/[^0-9]/g, '')
     if (!phoneNumber) return json(res, 400, { error: 'phoneNumber es requerido' })
@@ -206,6 +219,8 @@ export async function handleBot({ req, res, url, panelDb }) {
   if ((pathname === '/api/bot/auth/qr' || pathname === '/api/bot/qr' || pathname === '/api/bot/main/qr') && method === 'GET') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
+    res.setHeader('Cache-Control', 'no-store')
     const qr = global.panelApiMainQr || null
     return json(res, 200, { qr, available: Boolean(qr) })
   }
@@ -214,6 +229,7 @@ export async function handleBot({ req, res, url, panelDb }) {
   if (pathname === '/api/bot/main/qr' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     if (typeof global.startMainAuth !== 'function') return json(res, 503, { error: 'Bot no inicializado' })
     const result = await global.startMainAuth({ method: 'qr' })
     if (!result?.success) return json(res, 500, { error: result?.error || 'Error iniciando QR' })
@@ -224,6 +240,8 @@ export async function handleBot({ req, res, url, panelDb }) {
   if (pathname === '/api/bot/main/pairing-code' && method === 'GET') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
+    res.setHeader('Cache-Control', 'no-store')
     const code = global.panelPairingCode || null
     return json(res, 200, { pairingCode: code, available: Boolean(code) })
   }
@@ -292,6 +310,7 @@ export async function handleBot({ req, res, url, panelDb }) {
   if (pathname === '/api/bot/main/method' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     const authMethod = safeString(body?.method || 'qr').toLowerCase()
     const phoneNumber = safeString(body?.phoneNumber || '').replace(/[^0-9]/g, '')

@@ -1,3 +1,4 @@
+import { connectionState } from '../../lib/connection-health.js'
 import { markSubbotStartFailed } from '../../lib/subbot-lifecycle.js'
 /**
  * api/routes/subbots.js — /api/subbots/* + /api/subbot/*
@@ -27,46 +28,11 @@ function resolveOwnerEmail(panelDb, ownerUsername) {
 }
 
 async function getSubbotsList(panelDb) {
-  const root = getJadiRoot()
-  const records = Object.values(panelDb?.subbots || {})
-  const ghosts = []
-
-  const list = records.map(r => {
-    const code = r.codigo || r.code || ''
-    const sock = findConnBySubbotCode(code, r)
-    const isOnline = Boolean(sock?.user)
-
-    if (!isOnline) {
-      const candidates = [r.session_dir, r.alias_dir, r.aliasDir, code]
-        .filter(Boolean).map(d => path.join(root, String(d).trim()))
-      const hasSession = candidates.some(p => {
-        try { return fs.existsSync(path.join(p, 'creds.json')) } catch { return false }
-      })
-      if (!hasSession) {
-        ghosts.push(code)
-        return null
-      }
-    }
-
-    return normalizeSubbotForPanel(r, { isOnline })
-  }).filter(Boolean)
-
-  if (ghosts.length > 0) {
-    setImmediate(async () => {
-      for (const code of ghosts) {
-        if (panelDb.subbots?.[code]) delete panelDb.subbots[code]
-      }
-      try { if (global.db?.write) await global.db.write() } catch {}
-      try {
-        const { emitSubbotDeleted, emitSubbotStatus } = await import('../socket-io.js')
-        emitSubbotStatus()
-        for (const code of ghosts) emitSubbotDeleted(code)
-        console.log(`[SUBBOTS] Ghost records eliminados: ${ghosts.join(', ')}`)
-      } catch {}
-    })
-  }
-
-  return list
+  return Object.values(panelDb?.subbots || {}).filter(Boolean).map(record => {
+    const code = record.codigo || record.code || ''
+    const sock = findConnBySubbotCode(code, record)
+    return normalizeSubbotForPanel(record, { isOnline: connectionState(sock) === 'connected' })
+  })
 }
 
 export async function handleSubbots({ req, res, url, panelDb }) {
@@ -312,7 +278,10 @@ export async function handleSubbots({ req, res, url, panelDb }) {
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
     const code = decodeURIComponent(qrMatch[1])
     const record = resolveSubbotRecord(panelDb, code)
-    if (!record?.qr_data) return json(res, 404, { error: 'QR no disponible' })
+    if (!record) return json(res, 404, { error: 'QR no disponible' })
+    if (!isAdmin(auth.user) && safeString(record.usuario || record.owner) !== safeString(auth.user.username)) return json(res, 403, { error: 'Sin permisos' })
+    if (!record.qr_data) return json(res, 404, { error: 'QR no disponible' })
+    res.setHeader('Cache-Control', 'no-store')
     try {
       const qrcode = (await import('qrcode')).default
       const buf = await qrcode.toBuffer(record.qr_data, { scale: 8 })

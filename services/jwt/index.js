@@ -11,12 +11,12 @@ function getSecret() {
 
 export function createAccessToken({ username, rol }) {
   const jti = randomUUID()
-  const token = jwt.sign({ sub: username, username, rol, jti }, getSecret(), { expiresIn: ACCESS_TTL_SECONDS })
+  const token = jwt.sign({ sub: username, username, rol, jti }, getSecret(), { expiresIn: ACCESS_TTL_SECONDS, algorithm: 'HS256' })
   return { token, jti, expiresIn: ACCESS_TTL_SECONDS }
 }
 
 export function verifyAccessToken(token) {
-  return jwt.verify(token, getSecret())
+  return jwt.verify(token, getSecret(), { algorithms: ['HS256'] })
 }
 
 export function createRefreshToken() {
