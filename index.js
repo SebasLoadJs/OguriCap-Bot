@@ -1205,7 +1205,8 @@ const emitPanelLogEntry = (() => {
       emitFn = m?.emitLogEntry
       if (typeof emitFn === 'function') {
         while (pending.length) {
-          try { emitFn(pending.shift()) } catch { pending.shift() }
+          const record = pending.shift()
+          try { emitFn(record) } catch { /* Preserve the remaining queued records. */ }
         }
       }
     })
