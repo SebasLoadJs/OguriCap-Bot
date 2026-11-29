@@ -4,8 +4,7 @@ process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
 if (!process.env.JWT_SECRET) { console.error('FATAL: JWT_SECRET is not set'); process.exit(1) }
-import { patchConsole } from './lib/logger.js'
-patchConsole()
+import { logger, logEvent } from './lib/logger.js'
 import './lib/patch-jimp-runtime.js'
 import './settings.js'
 import './plugins/_allfake.js'
@@ -1238,30 +1237,6 @@ function installPanelConsoleCapture() {
   const MAX_PER_WINDOW = 40
   const rate = { start: Date.now(), count: 0, dropped: 0 }
 
-  const safeStringify = (value) => {
-    try {
-      if (value instanceof Error) return value.stack || value.message || String(value)
-      if (typeof value === 'string') return value
-      if (typeof value === 'number' || typeof value === 'boolean' || value == null) return String(value)
-      const seen = new WeakSet()
-      return JSON.stringify(value, (k, v) => {
-        if (typeof v === 'object' && v !== null) {
-          if (seen.has(v)) return '[Circular]'
-          seen.add(v)
-        }
-        return v
-      })
-    } catch {
-      try { return String(value) } catch { return '[Unserializable]' }
-    }
-  }
-
-  const formatArgs = (args) => {
-    const msg = args.map(safeStringify).join(' ')
-    const max = 1800
-    return msg.length > max ? `${msg.slice(0, max)}…` : msg
-  }
-
   const shouldDrop = () => {
     const now = Date.now()
     if (now - rate.start >= WINDOW_MS) {
@@ -1295,7 +1270,7 @@ function installPanelConsoleCapture() {
       pushPanelLog({
         tipo: 'terminal',
         nivel,
-        mensaje: formatArgs(args),
+        mensaje: '[Console] Registro local de ' + method + ' (contenido no replicado)',
         metadata: { source: 'console', method },
       })
     } catch {
@@ -1313,6 +1288,7 @@ function installPanelConsoleCapture() {
 }
 
 installPanelConsoleCapture()
+logger.subscribe(record=>pushPanelLog({tipo:'terminal',nivel:record.severity,mensaje:'['+record.category+'] '+record.message,metadata:{source:'oguri',eventCode:record.eventCode,...record.context}}))
 
 // ============================================
 // MANEJADOR DE ACTUALIZACIONES DE CONEXIÓN
@@ -1879,7 +1855,7 @@ async function filesInit() {
 }
 
 await filesInit()
-console.log(`[PLUGINS] ${Object.keys(global.plugins).length} módulos cargados`)
+logEvent('PLUGINS_LOADED',{count:Object.keys(global.plugins).length})
 
 global.reload = async (_ev, filename) => {
   if (pluginFilter(filename)) {

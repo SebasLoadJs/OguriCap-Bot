@@ -1,3 +1,4 @@
+import { logEvent } from './lib/logger.js'
 import { premiumStatus } from './lib/premium-engine.js'
 import { smsg } from "./lib/simple.js"
 import { format } from "util"
@@ -665,13 +666,14 @@ async function handleMessage(chatUpdate, m) {
           } else {
             commandErrorRef = randomUUID().slice(0, 8)
             commandErrorMsg = 'COMMAND_FAILED'
-            console.error('[COMMAND_FAILED]', { reference: commandErrorRef, plugin: name, command, errorType: err instanceof Error ? err.name : typeof err })
+            // The structured command outcome is recorded once in finally.
             await safeReact(m, '✖️')
             try { await conn.reply(m.chat, renderCommandError(commandErrorRef, usedPrefix), m) }
             catch (replyError) { console.warn('[COMMAND_REPLY_FAILED]', { reference: commandErrorRef, errorType: replyError?.name || typeof replyError }) }
           }
         } finally {
           const responseTime = Date.now() - commandStart
+          logEvent(commandSuccess?'COMMAND_COMPLETED':'COMMAND_FAILED',{plugin:name,reference:commandErrorRef,durationMs:responseTime})
           // Logging y métricas reales para el panel (comandos)
           setImmediate(() => {
             try {
