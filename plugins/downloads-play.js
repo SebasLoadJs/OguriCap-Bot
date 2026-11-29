@@ -1,3 +1,4 @@
+import { probeMediaHeaders, sendMediaCard } from '../lib/media-card.js'
 import fetch from "node-fetch"
 import yts from 'yt-search'
 import fs from 'fs'
@@ -260,34 +261,7 @@ export async function downloadStreamToFile(url, filePath, opts = {}) {
 }
 
 async function sniffContentType(url) {
- try {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 8000)
-  // Use a range request to avoid downloading full media.
-  const res = await fetch(url, { signal: controller.signal, agent: mediaAgent, headers: { Range: 'bytes=0-0', 'User-Agent': 'Mozilla/5.0' } })
-  clearTimeout(timeout)
-  if (!res || !res.ok) return null
-  // Drain 1 byte to complete request in some servers.
-  try { await res.arrayBuffer() } catch { }
-  const ct = res.headers && (res.headers.get('content-type') || res.headers.get('Content-Type'))
-  const cr = res.headers && (res.headers.get('content-range') || res.headers.get('Content-Range'))
-  let totalBytes = null
-  if (cr && /\/\d+\s*$/.test(cr)) {
-   const m = String(cr).match(/\/(\d+)\s*$/)
-   if (m) totalBytes = Number(m[1])
-  }
-  const cl = res.headers && (res.headers.get('content-length') || res.headers.get('Content-Length'))
-  if (!totalBytes && cl) {
-   const n = Number(cl)
-   if (Number.isFinite(n) && n > 0) totalBytes = n
-  }
-  return {
-   contentType: ct ? String(ct).toLowerCase() : null,
-   totalBytes: Number.isFinite(totalBytes) ? totalBytes : null
-  }
- } catch {
-  return { contentType: null, totalBytes: null }
- }
+ return probeMediaHeaders(url, { fetcher: fetch, agent: mediaAgent })
 }
 
 export async function downloadToFile(url, filePath, timeoutMs = 60000, request = {}) {
@@ -459,9 +433,9 @@ if (wantsMusic && !cachedAudio && !videoMatch) {
 const { title, thumbnail, timestamp, views, ago, url, author, seconds } = result
 if (seconds > 1800) throw '[PLAY_DURATION_LIMIT] ⚠ El contenido supera el límite de 30 minutos.'
 const vistas = formatViews(views)
-const info = `「✦」Descargando *<${title}>*\n\n> ❑ Canal » *${author.name}*\n> ♡ Vistas » *${vistas}*\n> ✧︎ Duración » *${timestamp}*\n> ☁︎ Publicado » *${ago}*\n> ➪ Link » ${url}`
-const thumb = (await conn.getFile(thumbnail)).data
-await conn.sendMessage(m.chat, { image: thumb, caption: info }, { quoted: m })
+await sendMediaCard(conn, m, { title: 'MEDIA STUDIO', name: title,
+  fields: [['Canal', author?.name], ['Vistas', vistas], ['Duración', timestamp], ['Publicado', ago]],
+  url, thumbnail })
 if (cachedAudio) {
  if (asVoiceNote) {
   const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'oguri-cached-audio-'))

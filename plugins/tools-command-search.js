@@ -1,5 +1,6 @@
 import { buildPublicCommandCatalog, searchCommands } from '../lib/command-catalog.js'
-import { sendCard } from '../lib/oguri-ui.js'
+import { renderCard } from '../lib/oguri-ui.js'
+import { buildQuickReplies, interactiveEnabled, sendInteractiveList } from '../lib/oguri-interactive.js'
 
 const handler = async (m, { conn, usedPrefix, text }) => {
   const prefix = usedPrefix || '#'
@@ -20,7 +21,9 @@ const handler = async (m, { conn, usedPrefix, text }) => {
       item.botAdmin && 'Bot admin', item.premium && 'Premium'].filter(Boolean)
     return `✧ *${prefix}${item.name}*${restrictions.length ? ' · ' + restrictions.join(' / ') : ''}`
   })
-  return sendCard(conn, m, { title: 'EXPLORADOR DE COMANDOS', lines, footer: `Más categorías: ${prefix}menu` })
+  const textCard = renderCard({ title: 'EXPLORADOR DE COMANDOS', lines, footer: `Más categorías: ${prefix}menu` })
+  const buttons = buildQuickReplies([{ title: 'Volver al menú', id: `${prefix}menu` }])
+  return sendInteractiveList(conn, m, { text: textCard, buttons, enabled: interactiveEnabled(conn, data) })
 }
 
 handler.help = ['buscarcomando <término>']
