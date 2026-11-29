@@ -1,0 +1,45 @@
+name: WhatsApp Candidate Audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/whatsapp-candidate.yml'
+      - 'scripts/check-baileys-candidate.mjs'
+      - 'src/adapters/whatsapp/module-contract.js'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: current
+            spec: 'git+https://github.com/GataNina-Li/Baileys.git#36273665da8fa8a0dd9e6e1fc5488ecd158525f3'
+          - name: yudzxml
+            spec: 'git+https://github.com/Yudzxml/Baileys.git#68cd37932048a0b1ebf70d6f05fd84326b7d1d7e'
+    name: Offline contract (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install isolated candidate without lifecycle scripts
+        env:
+          BAILEYS_SPEC: ${{ matrix.spec }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/wa-candidate"
+          cd "$RUNNER_TEMP/wa-candidate"
+          npm init -y
+          npm install --ignore-scripts --legacy-peer-deps --allow-git=all --no-audit --no-fund "baileys@$BAILEYS_SPEC"
+      - name: Inspect exports and local protobuf codec (no sessions)
+        run: node scripts/check-baileys-candidate.mjs "$RUNNER_TEMP/wa-candidate"
+      - name: Inspect dependency advisories
+        if: always()
+        working-directory: ${{ runner.temp }}/wa-candidate
+        run: npm audit --omit=dev --audit-level=high
