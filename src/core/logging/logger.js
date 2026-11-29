@@ -81,7 +81,13 @@ export function createOguriLogger({level=process.env.LOG_LEVEL||'info',format=pr
  const prettyLine=pretty.prettyFactory({colorize:color,singleLine:true,translateTime:'HH:MM:ss',ignore:'pid,hostname,eventCode,category,severity,message,context',hideObject:true,
   messageFormat(log,key){
    const context=log.context||{}
-   const detail=log.eventCode==='SESSION_CONNECTED'?[context.instance==='subbot'?'Subbot':'Principal','Número: '+(context.phone||'No disponible'),'Pushname: '+(context.pushname||'No disponible')].join(' · '):Object.entries(context).map(([k,v])=>k+'='+v).join(' · ')
+   if(log.eventCode==='SESSION_CONNECTED'){
+    const instance=context.instance==='subbot'?'Subbot':'Principal'
+    const identity=context.pushname||'Nombre no disponible'
+    const number=context.phone?' ('+context.phone+')':''
+    return paint.cyan.bold('[WhatsApp · '+instance+']')+' '+paint.green('Conectado a: '+identity+number)
+   }
+   const detail=Object.entries(context).map(([k,v])=>k+'='+v).join(' · ')
    return paint.cyan.bold('['+log.category+']')+' '+String(log[key]||'')+(detail?'  '+paint.dim(detail):'')
   },
   customPrettifiers:{level(value){const name=({10:'TRACE',20:'DEBUG',30:'INFO',40:'WARN',50:'ERROR',60:'FATAL'})[value]||'INFO';const fn=value>=50?paint.bgRed.white.bold:value===40?paint.bgYellow.black.bold:paint.bgCyan.black.bold;return color?fn(' '+name.padEnd(5)+' '):'['+name+']'}}

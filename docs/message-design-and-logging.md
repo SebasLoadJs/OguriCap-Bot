@@ -11,3 +11,6 @@ Connection events retain the authenticated account's full phone number and Whats
 ## Diagnostic modes
 
 LOG_LEVEL=debug shows ingress, normalization, recognized commands, selected permission blocks, execution start and outcome; trace adds completion of each message. Correlation is an ephemeral reference; command errors may additionally have a separate error reference. LOG_DIAGNOSTIC_CONTENT=1 plus LOG_DIAGNOSTIC_CHAT set to the exact consenting test chat JID enables bounded local text previews, sender and pushname. LOG_DIAGNOSTIC_ERRORS=1 adds bounded local exception summaries and stack locations. Neither content nor detail is retained by the new ring/subscribers. Redaction is best-effort, not a guarantee; restrict access to local output and disable after troubleshooting. Docker logs or external stdout collectors may persist local diagnostics. No raw protobuf, credentials, media or arbitrary provider payloads. Not all early exits or send/transport acknowledgments are instrumented yet. Keep operational session numbers/pushnames.
+
+
+The human-readable connection line uses `Conectado a: <WhatsApp name> (+number)` with the Principal/Subbot tag. The underlying pushname field is retained in local structured JSON, not displayed as a technical label in Aurora/Pretty. Shared history stays unchanged.
