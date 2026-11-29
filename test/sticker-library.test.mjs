@@ -1,3 +1,4 @@
+import AdmZip from 'adm-zip'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp,rm } from 'node:fs/promises'
@@ -42,4 +43,43 @@ test('library rejects unsafe identities, invalid media and excessive collections
  for(let i=1;i<LIBRARY_LIMITS.collections;i++)await library.createCollection(alice,'Collection '+i)
  await assert.rejects(library.createCollection(alice,'Another'),/collection_limit/)
  await assert.rejects(library.save(alice,image,'Test','Unknown'),/collection_missing/)
+})
+
+test('rename and move preserve IDs, enforce ownership and protect default collection',async t=>{
+ const {library,image}=await setup(t)
+ await library.createCollection(alice,'Anime')
+ const saved=await library.save(alice,image,'Gatito')
+ await assert.rejects(library.renameSticker(bob,saved.id,'X'),/sticker_missing/)
+ await library.renameSticker(alice,saved.id,'Gatíto feliz')
+ assert.equal((await library.search(alice,'gatito')).length,1)
+ await library.moveSticker(alice,saved.id,'Anime')
+ await library.renameCollection(alice,'Anime','Manga')
+ assert.equal((await library.list(alice,'Manga')).stickers[0].id,saved.id)
+ await assert.rejects(library.removeCollection(alice,'Manga'),/collection_not_empty/)
+ assert.throws(()=>library.removeCollection(alice,'Favoritos'),/default_collection/)
+ await library.moveSticker(alice,saved.id,'Favoritos')
+ await library.removeCollection(alice,'Manga')
+ assert.deepEqual((await library.list(alice)).collections,['Favoritos'])
+})
+test('moving into a duplicate collection leaves both entries intact',async t=>{
+ const {library,image}=await setup(t)
+ await library.createCollection(alice,'Anime')
+ const saved=await library.save(alice,image,'Test')
+ await library.save(alice,image,'Copy','Anime')
+ await assert.rejects(library.moveSticker(alice,saved.id,'Anime'),/sticker_duplicate/)
+ assert.equal((await library.list(alice)).total,2)
+})
+test('export uses safe generated filenames and excludes private identity data',async t=>{
+ const {library,image}=await setup(t)
+ await library.save(alice,image,'../../name')
+ const result=await library.exportCollection(alice,'Favoritos')
+ const zip=new AdmZip(result.buffer)
+ assert.deepEqual(zip.getEntries().map(e=>e.entryName).sort(),['01.webp','manifest.json'])
+ assert.deepEqual(zip.readFile('01.webp'),image)
+ const manifest=JSON.parse(zip.readAsText('manifest.json'))
+ assert.equal(manifest.stickers[0].name,'../../name')
+ assert.equal(manifest.stickers[0].id,undefined)
+ assert.equal(manifest.owner,undefined)
+ assert.ok(!JSON.stringify(manifest).includes(alice))
+ await assert.rejects(library.exportCollection(bob,'Favoritos'),/collection_empty/)
 })

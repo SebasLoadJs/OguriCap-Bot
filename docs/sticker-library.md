@@ -6,4 +6,8 @@ The owner is derived from authenticated WhatsApp message metadata (bot account +
 
 Each owner can store 20 stickers, 5 collections and 6 MiB of sticker binary data. The server cap is 256 MiB of JSON files and 512 owner files. Files use atomic rename and process-local serialized writes. Docker's existing storage bind mount persists them. Back up storage separately from PostgreSQL. This is single-process storage; do not share the directory between independent writers. LID and phone JID identities are distinct until a trusted mapping is available.
 
-Collections are internal OguriCap organization, not native WhatsApp sticker-pack delivery. Native pack transport, collection deletion/rename and premium quotas are not implemented.
+Collections are internal OguriCap organization, not native WhatsApp sticker-pack delivery. Native pack transport and premium quotas are not implemented.
+
+## Advanced collection management
+
+Commands: buscarsticker <name>, renombrarsticker <id> | <name>, moversticker <id> | <collection>, renombrarcoleccion <old> | <new>, borrarcoleccion <name>, exportarcoleccion <name>. The default Favoritos collection is protected. Nonempty collections cannot be deleted; move or remove entries first. Exports are ZIP archives containing numbered WebP files and a versioned manifest without internal owner IDs. Export is available only in private chat where the existing bot access policy permits it. Import and native WhatsApp pack delivery are not implemented.
