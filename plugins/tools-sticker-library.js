@@ -1,3 +1,4 @@
+import { PACK_LIMITS } from '../lib/sticker-pack-import.js'
 import { stickerLibrary,libraryIdentity,LIBRARY_LIMITS } from '../lib/sticker-library.js'
 import { sendCard,safeReact } from '../lib/oguri-ui.js'
 import { sticker6 } from '../lib/sticker.js'
@@ -15,7 +16,8 @@ const errors={
  sticker_duplicate:'Ya tienes ese sticker en la colección de destino.',
  default_collection:'Favoritos es tu colección predeterminada y no se puede renombrar ni eliminar.',
  collection_not_empty:'Mueve o elimina sus stickers antes de borrar la colección.',
- collection_empty:'La colección está vacía.'
+ collection_empty:'La colección está vacía.',
+ invalid_pack:'El ZIP no es una colección válida de OguriCap o supera los límites.'
 }
 const handler=async(m,{conn,command,text='',usedPrefix='#'})=>{
  const prefix=usedPrefix||'#',card=(body,lines=[])=>sendCard(conn,m,{title:'STICKER STUDIO · BIBLIOTECA',body,lines})
@@ -25,7 +27,7 @@ const handler=async(m,{conn,command,text='',usedPrefix='#'})=>{
   if(command==='buscarsticker'){
    if(!value)return card('Escribe el nombre de un sticker o colección.',[prefix+'buscarsticker anime'])
    const results=await stickerLibrary.search(owner,value)
-   return card(results.length+' coincidencias',results.length?results.map(s=>'✧ '+s.name+' · '+s.collection+'\\n  ID: '+s.id):['No encontré coincidencias.'])
+   return card(results.length+' coincidencias',results.length?results.map(s=>'✧ '+s.name+' · '+s.collection+'\n  ID: '+s.id):['No encontré coincidencias.'])
   }
   if(['renombrarsticker','moversticker','renombrarcoleccion'].includes(command)){
    const parts=value.split('|').map(s=>s.trim())
@@ -44,6 +46,18 @@ const handler=async(m,{conn,command,text='',usedPrefix='#'})=>{
   if(command==='borrarcoleccion'){
    const name=await stickerLibrary.removeCollection(owner,value)
    return card('Colección eliminada: '+name)
+  }
+  if(command==='importarcoleccion'){
+   if(m.isGroup)return card('Por privacidad, importa tus colecciones en un chat privado con el bot.')
+   const q=m.quoted||m
+   const data=q.msg||q
+   const mime=data.mimetype||q.mediaType||q.mtype||''
+   if(typeof q.download!=='function'||!(/^(application\/(zip|x-zip-compressed|octet-stream)|documentMessage)$/i.test(mime)&&/\.zip$/i.test(data.fileName||'')))return card('Responde a un ZIP exportado por OguriCap.',[prefix+'importarcoleccion [Nuevo nombre]'])
+   const size=Number(data.fileLength)
+   if(!Number.isSafeInteger(size)||size<=0||size>PACK_LIMITS.archive)return card('El tamaño del ZIP no es válido o supera el límite.')
+   const archive=await q.download()
+   const imported=await stickerLibrary.importCollection(owner,archive,value||undefined)
+   return card('Colección: '+imported.name,['✧ Importados: '+imported.imported,'✧ Duplicados omitidos: '+imported.duplicates,prefix+'misstickers '+imported.name])
   }
   if(command==='exportarcoleccion'){
    if(m.isGroup)return card('Por privacidad, exporta tus colecciones en un chat privado con el bot.')
@@ -90,7 +104,7 @@ const handler=async(m,{conn,command,text='',usedPrefix='#'})=>{
   return card(errors[error?.message]||'No pude completar la operación de biblioteca. Intenta nuevamente.')
  }
 }
-handler.help=['guardasticker <nombre> | <colección>','misstickers [colección]','enviarsticker <id>','borrarsticker <id>','crearcoleccion <nombre>','colecciones','buscarsticker <nombre>','renombrarsticker <id> | <nombre>','moversticker <id> | <colección>','renombrarcoleccion <anterior> | <nuevo>','borrarcoleccion <nombre>','exportarcoleccion <nombre>']
+handler.help=['guardasticker <nombre> | <colección>','misstickers [colección]','enviarsticker <id>','borrarsticker <id>','crearcoleccion <nombre>','colecciones','buscarsticker <nombre>','renombrarsticker <id> | <nombre>','moversticker <id> | <colección>','renombrarcoleccion <anterior> | <nuevo>','borrarcoleccion <nombre>','exportarcoleccion <nombre>','importarcoleccion [nombre]']
 handler.tags=['sticker']
-handler.command=['guardasticker','misstickers','enviarsticker','borrarsticker','crearcoleccion','colecciones','buscarsticker','renombrarsticker','moversticker','renombrarcoleccion','borrarcoleccion','exportarcoleccion']
+handler.command=['guardasticker','misstickers','enviarsticker','borrarsticker','crearcoleccion','colecciones','buscarsticker','renombrarsticker','moversticker','renombrarcoleccion','borrarcoleccion','exportarcoleccion','importarcoleccion']
 export default handler
