@@ -1,0 +1,71 @@
+name: Dependency Security
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'frontend-next/package.json'
+      - 'frontend-next/package-lock.json'
+      - 'scripts/dependency-audit.mjs'
+      - '.github/workflows/dependency-security.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'frontend-next/package.json'
+      - 'frontend-next/package-lock.json'
+      - 'scripts/dependency-audit.mjs'
+      - '.github/workflows/dependency-security.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit locked dependencies (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: bot
+            directory: .
+          - project: panel
+            directory: frontend-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check manifest and lock consistency
+        run: node scripts/dependency-audit.mjs check "${{ matrix.directory }}"
+      - name: Collect registry audit (production and full tree)
+        working-directory: ${{ matrix.directory }}
+        shell: bash
+        run: |
+          set +e
+          npm audit --package-lock-only --omit=dev --json > "$RUNNER_TEMP/audit-production.json"
+          production_status=$?
+          npm audit --package-lock-only --json > "$RUNNER_TEMP/audit-full.json"
+          full_status=$?
+          set -e
+          printf 'Production npm audit exit: %s\nFull npm audit exit: %s\n' "$production_status" "$full_status"
+      - name: Publish security results and enforce production threshold
+        run: |
+          node scripts/dependency-audit.mjs report "$RUNNER_TEMP/audit-production.json" "$RUNNER_TEMP/audit-full.json" "${{ matrix.project }}"
+      - name: Preserve raw audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-${{ matrix.project }}
+          path: |
+            ${{ runner.temp }}/audit-production.json
+            ${{ runner.temp }}/audit-full.json
+          retention-days: 14
