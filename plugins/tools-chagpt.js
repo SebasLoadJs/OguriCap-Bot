@@ -1,12 +1,7 @@
-import FormData from "form-data"
-import { fileTypeFromBuffer } from "file-type"
 import axios from "axios"
-import fetch from "node-fetch"
 
-const handler = async (m, { conn, command, usedPrefix, text, args }) => {
+const handler = async (m, { conn, command, text, args = [] }) => {
 try {
-const q = m.quoted ? m.quoted : m
-const mime = (q.msg || q).mimetype || ''
 const username = global.db?.data?.users?.[m.sender]?.name || await Promise.resolve().then(() => conn.getName?.(m.sender)).catch(() => 'amigo') || 'amigo'
 switch (command) {
 case 'dalle': {
@@ -59,7 +54,7 @@ const answer = await askAI(`Responde en español, breve (máximo 2 frases): ${te
 if (!answer) throw new Error('La IA no respondió')
 const ttsText = answer.slice(0, 190)
 const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(ttsText)}&tl=es&client=tw-ob`
-const response = await axios.get(ttsUrl, { responseType: 'arraybuffer', headers: { 'User-Agent': 'Mozilla/5.0' } })
+const response = await axios.get(ttsUrl, { responseType: 'arraybuffer', timeout: 20000, maxContentLength: 2 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } })
 await conn.sendMessage(m.chat, { audio: Buffer.from(response.data), mimetype: 'audio/mpeg', ptt: true }, { quoted: m })
 await m.react('✔️')
 break
@@ -69,7 +64,7 @@ await m.react('✖️')
 return await conn.reply(m.chat, '❀ No pude responder ahora. Inténtalo de nuevo en unos momentos.', m)
 }}
 
-handler.command = ['gemini', 'bard', 'openai', 'dalle', 'flux', 'ia', 'chatgpt', 'luminai', 'iavoz']
+handler.command = ['gemini', 'bard', 'openai', 'dalle', 'flux', 'ia', 'chatgpt', 'luminai', 'iavoz', 'aivoz', 'vozia']
 handler.help = ['gemini', 'bard', 'openai', 'dalle', 'flux', 'ia', 'chatgpt', 'luminai', 'iavoz', 'aivoz', 'vozia']
 handler.tags = ['tools']
 handler.group = true
@@ -117,6 +112,6 @@ async function askAI(text, { system = 'Responde en español, claro y conciso.' }
 const fluximg = { defaultRatio: "2:3", create: async (query) => {
 const config = { headers: { accept: "*/*", authority: "1yjs1yldj7.execute-api.us-east-1.amazonaws.com", "user-agent": "Postify/1.0.0" }}
 const url = `https://1yjs1yldj7.execute-api.us-east-1.amazonaws.com/default/ai_image?prompt=${encodeURIComponent(query)}&aspect_ratio=${fluximg.defaultRatio}`
-const res = await axios.get(url, config)
+const res = await axios.get(url, { ...config, timeout: 20000, maxContentLength: 512 * 1024 })
 return { imageLink: res.data.image_link }
 }}
