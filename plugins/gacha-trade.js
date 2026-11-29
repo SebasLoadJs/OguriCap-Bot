@@ -1,3 +1,4 @@
+import { transferCharacters, matchesConfirmation } from '../lib/gacha-inventory.js'
 import { promises as fs } from 'fs'
 
 let pendingTrade = {}
@@ -62,30 +63,35 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
         let senderName = await (async () => {
             return global.db.data.users[m.sender]?.name?.trim() || 
-                   await conn.getName(m.sender).then(name => 
+                   await Promise.resolve().then(() => conn.getName(m.sender)).then(name => 
                        typeof name === 'string' && name.trim() ? name : m.sender.split('@')[0]
                    ).catch(() => m.sender.split('@')[0])
         })()
 
         let targetName = await (async () => {
             return global.db.data.users[targetUser]?.name?.trim() || 
-                   await conn.getName(targetUser).then(name => 
+                   await Promise.resolve().then(() => conn.getName(targetUser)).then(name => 
                        typeof name === 'string' && name.trim() ? name : targetUser.split('@')[0]
                    ).catch(() => targetUser.split('@')[0])
         })()
 
-        pendingTrade[targetUser] = {
+        clearTimeout(pendingTrade[targetUser]?.timeout)
+        const request = {
             from: m.sender,
             to: targetUser,
             chat: m.chat,
             give: giveCharId,
             get: getCharId,
-            timeout: setTimeout(() => delete pendingTrade[targetUser], 60000)
+            toConfirm: targetUser, expiresAt: Date.now()+60000, messageId: null
         }
 
-        await conn.reply(m.chat, `「✿」 *${targetName}* te ha enviado una solicitud de intercambio.\n\n✦ [${targetName}] » *${getChar.name}* (${getValue})\n✦ [${senderName}] » *${giveChar.name}* (*${giveValue}*)\n\n✐ Para aceptar el intercambio responde a este mensaje con "aceptar", la solicitud expira en 60 segundos.`, m, {
+        pendingTrade[targetUser] = request
+        request.timeout = setTimeout(() => { if (pendingTrade[targetUser] === request) delete pendingTrade[targetUser] },60000)
+        request.timeout.unref?.()
+        const sent = await conn.reply(m.chat, `「✿」 *${senderName}* te ha enviado una solicitud de intercambio.\n\n✦ [${targetName}] » *${getChar.name}* (${getValue})\n✦ [${senderName}] » *${giveChar.name}* (*${giveValue}*)\n\n✐ Para aceptar el intercambio responde a este mensaje con "aceptar", la solicitud expira en 60 segundos.`, m, {
             mentions: [targetUser]
         })
+        request.messageId = sent?.key?.id || sent?.id || null
     } catch (error) {
         await conn.reply(m.chat, `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${error.message}`, m)
     }
@@ -93,24 +99,9 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
 handler.before = async (m, { conn }) => {
     try {
-        if (m.text.trim().toLowerCase() !== 'aceptar') return
-
-        const tradeEntry = Object.entries(pendingTrade).find(([userId, trade]) => trade.chat === m.chat)
-        if (!tradeEntry) return
-
-        const [userId, trade] = tradeEntry
-
-        if (m.sender !== trade.to) {
-            let targetName = await (async () => {
-                return global.db.data.users[trade.to]?.name?.trim() || 
-                       await conn.getName(trade.to).then(name => 
-                           typeof name === 'string' && name.trim() ? name : trade.to.split('@')[0]
-                       ).catch(() => trade.to.split('@')[0])
-            })()
-
-            return m.reply(`ꕥ Solo *${targetName}* puede aceptar la solicitud de intercambio.`)
-        }
-
+        const userId = m.sender
+        const trade = pendingTrade[userId]
+        if (!matchesConfirmation(m,trade) || !global.db.data.chats?.[m.chat]?.gacha) return
         const giveChar = global.db.data.characters[trade.give]
         const getChar = global.db.data.characters[trade.get]
 
@@ -119,41 +110,29 @@ handler.before = async (m, { conn }) => {
             return m.reply('⚠︎ Uno de los personajes ya no está disponible para el intercambio.')
         }
 
-        // Transfer characters
-        giveChar.user = trade.to
-        getChar.user = trade.from
-
         const senderData = global.db.data.users[trade.from]
         const targetData = global.db.data.users[trade.to]
-
-        // Update character arrays
-        if (!targetData.characters.includes(trade.give)) {
-            targetData.characters.push(trade.give)
+        if (!transferCharacters(global.db.data,[
+            {id:trade.give,from:trade.from,to:trade.to},
+            {id:trade.get,from:trade.to,to:trade.from}
+        ])) {
+            clearTimeout(trade.timeout)
+            delete pendingTrade[userId]
+            return m.reply('ꕥ El intercambio ya no está disponible.')
         }
-        if (!senderData.characters.includes(trade.get)) {
-            senderData.characters.push(trade.get)
-        }
-
-        senderData.characters = senderData.characters.filter(id => id !== trade.give)
-        targetData.characters = targetData.characters.filter(id => id !== trade.get)
-
-        // Remove from favorites if needed
-        if (senderData.favorite === trade.give) delete senderData.favorite
-        if (targetData.favorite === trade.get) delete targetData.favorite
-
         clearTimeout(trade.timeout)
         delete pendingTrade[userId]
 
         let senderName = await (async () => {
             return senderData?.name?.trim() || 
-                   await conn.getName(trade.from).then(name => 
+                   await Promise.resolve().then(() => conn.getName(trade.from)).then(name => 
                        typeof name === 'string' && name.trim() ? name : trade.from.split('@')[0]
                    ).catch(() => trade.from.split('@')[0])
         })()
 
         let targetName = await (async () => {
             return targetData?.name?.trim() || 
-                   await conn.getName(trade.to).then(name => 
+                   await Promise.resolve().then(() => conn.getName(trade.to)).then(name => 
                        typeof name === 'string' && name.trim() ? name : trade.to.split('@')[0]
                    ).catch(() => trade.to.split('@')[0])
         })()

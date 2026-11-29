@@ -1,3 +1,4 @@
+import { purchaseCharacter, validSale } from '../lib/gacha-inventory.js'
 import { promises as fs } from 'fs'
 
 const verifi = async () => {
@@ -32,8 +33,8 @@ let handler = async (m, { conn, args, command, usedPrefix }) => {
                     return m.reply(`❀ Debes especificar un precio para subastar el personaje.\n> Ejemplo » *${usedPrefix + command} 5000 Yuki Suou*`)
                 }
 
-                const price = parseInt(args[0])
-                if (isNaN(price) || price < 2000) {
+                const price = /^\d+$/.test(args[0]) ? Number(args[0]) : NaN
+                if (!Number.isSafeInteger(price) || price < 2000) {
                     return m.reply(`ꕥ El precio mínimo para subastar un personaje es de *¥2,000*`)
                 }
 
@@ -57,7 +58,7 @@ let handler = async (m, { conn, args, command, usedPrefix }) => {
 
                 let userName = await (async () => {
                     return global.db.data.users[m.sender].name?.trim() || 
-                           await conn.getName(m.sender).then(name => 
+                           await Promise.resolve().then(() => conn.getName(m.sender)).then(name => 
                                typeof name === 'string' && name.trim() ? name : m.sender.split('@')[0]
                            ).catch(() => m.sender.split('@')[0])
                 })()
@@ -89,7 +90,7 @@ let handler = async (m, { conn, args, command, usedPrefix }) => {
             case 'wshop':
             case 'haremshop':
             case 'tiendawaifus': {
-                const salesEntries = Object.entries(chatData.sales || {})
+                const salesEntries = Object.entries(chatData.sales || {}).filter(([id,sale]) => validSale(global.db.data,id,sale))
                 if (!salesEntries.length) {
                     const groupMetadata = await conn.groupMetadata(m.chat)
                     return m.reply(`ꕥ No hay personajes en venta en *${groupMetadata.subject || 'este grupo'}*`)
@@ -113,7 +114,7 @@ let handler = async (m, { conn, args, command, usedPrefix }) => {
 
                     let sellerName = await (async () => {
                         return global.db.data.users[saleData.user]?.name?.trim() || 
-                               await conn.getName(saleData.user).then(name => 
+                               await Promise.resolve().then(() => conn.getName(saleData.user)).then(name => 
                                    typeof name === 'string' && name.trim() ? name : saleData.user.split('@')[0]
                                ).catch(() => saleData.user.split('@')[0])
                     })()
@@ -151,52 +152,23 @@ let handler = async (m, { conn, args, command, usedPrefix }) => {
                     return m.reply(`ꕥ No puedes comprar tu propio personaje.`)
                 }
 
+                const result = purchaseCharacter(global.db.data,m.chat,characterId,m.sender)
+                if (!result.ok) return m.reply(result.reason === 'insufficient'
+                    ? 'ꕥ No tienes suficientes monedas para comprar este personaje.'
+                    : 'ꕥ La venta ya no está disponible o los datos son inconsistentes.')
                 const buyerData = global.db.data.users[m.sender]
-                const buyerTotal = (buyerData.coin || 0) + (buyerData.bank || 0)
-
-                if (buyerTotal < saleData.price) {
-                    return m.reply(`ꕥ No tienes suficientes monedas para comprar a *${saleData.name}*.\n> Necesitas *¥${saleData.price.toLocaleString()}*`)
-                }
-
                 const sellerData = global.db.data.users[saleData.user]
-                if (!sellerData) global.db.data.users[saleData.user] = { coin: 0, characters: [] }
-                if (!Array.isArray(sellerData.characters)) sellerData.characters = []
-
-                // Transfer coins
-                if ((buyerData.coin || 0) >= saleData.price) {
-                    buyerData.coin = (buyerData.coin || 0) - saleData.price
-                } else {
-                    let remainder = saleData.price - (buyerData.coin || 0)
-                    buyerData.coin = 0
-                    buyerData.bank = (buyerData.bank || 0) - remainder
-                }
-                sellerData.coin = (sellerData.coin || 0) + saleData.price
-
-                // Transfer character
-                global.db.data.characters[characterId].user = m.sender
-                if (!buyerData.characters.includes(characterId)) {
-                    buyerData.characters.push(characterId)
-                }
-                sellerData.characters = sellerData.characters.filter(id => id !== characterId)
-
-                // Remove from favorites if needed
-                if (sellerData.favorite === characterId) {
-                    delete sellerData.favorite
-                }
-
-                // Remove from sales
-                delete chatData.sales[characterId]
 
                 let sellerName = await (async () => {
                     return sellerData.name?.trim() || 
-                           await conn.getName(saleData.user).then(name => 
+                           await Promise.resolve().then(() => conn.getName(saleData.user)).then(name => 
                                typeof name === 'string' && name.trim() ? name : saleData.user.split('@')[0]
                            ).catch(() => saleData.user.split('@')[0])
                 })()
 
                 let buyerName = await (async () => {
                     return buyerData.name?.trim() || 
-                           await conn.getName(m.sender).then(name => 
+                           await Promise.resolve().then(() => conn.getName(m.sender)).then(name => 
                                typeof name === 'string' && name.trim() ? name : m.sender.split('@')[0]
                            ).catch(() => m.sender.split('@')[0])
                 })()

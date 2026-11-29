@@ -1,3 +1,4 @@
+import { transferCharacters } from '../lib/gacha-inventory.js'
 import { promises as fs } from 'fs'
 
 const verifi = async () => {
@@ -28,7 +29,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
         const mentionedUsers = await m.mentionedJid
         const targetUser = mentionedUsers[0] || (m.quoted && await m.quoted.sender)
 
-        if (!targetUser) {
+        if (!targetUser || targetUser === m.sender) {
             return m.reply('❀ Debes mencionar o citar el mensaje del destinatario.')
         }
 
@@ -49,7 +50,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
         const charData = global.db.data.characters[characterId]
 
-        if (!userData.characters.includes(characterId)) {
+        if (!userData.characters.some(id => String(id) === characterId)) {
             return m.reply(`ꕥ *${charData.name}* no está reclamado por ti.`)
         }
 
@@ -60,35 +61,18 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
         if (!Array.isArray(targetData.characters)) targetData.characters = []
 
-        // Transfer character
-        if (!targetData.characters.includes(characterId)) {
-            targetData.characters.push(characterId)
-        }
-
-        userData.characters = userData.characters.filter(id => id !== characterId)
-        charData.user = targetUser
-
-        // Remove from sales if exists
-        if (userData.sales?.[characterId]?.user === m.sender) {
-            delete userData.sales[characterId]
-        }
-
-        // Remove from favorites if needed
-        if (userData.favorite === characterId) delete userData.favorite
-        if (global.db.data.users[m.sender]?.favorite === characterId) {
-            delete global.db.data.users[m.sender].favorite
-        }
-
+        if (!transferCharacters(global.db.data,[{id:characterId,from:m.sender,to:targetUser}]))
+            return m.reply('ꕥ El personaje ya no está disponible.')
         let senderName = await (async () => {
             return userData.name?.trim() || 
-                   await conn.getName(m.sender).then(name => 
+                   await Promise.resolve().then(() => conn.getName(m.sender)).then(name => 
                        typeof name === 'string' && name.trim() ? name : m.sender.split('@')[0]
                    ).catch(() => m.sender.split('@')[0])
         })()
 
         let targetName = await (async () => {
             return targetData.name?.trim() || 
-                   await conn.getName(targetUser).then(name => 
+                   await Promise.resolve().then(() => conn.getName(targetUser)).then(name => 
                        typeof name === 'string' && name.trim() ? name : targetUser.split('@')[0]
                    ).catch(() => targetUser.split('@')[0])
         })()
