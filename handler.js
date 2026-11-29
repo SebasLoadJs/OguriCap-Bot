@@ -6,6 +6,8 @@ import fs, { unwatchFile, watchFile } from "fs"
 import chalk from "chalk"
 import fetch from "node-fetch"
 import { matchCommandPrefix, processMessageBatch } from "./lib/command-dispatch.js"
+import { randomUUID } from "node:crypto"
+import { renderCommandError, renderPermission, safeReact } from "./lib/oguri-ui.js"
 
 
 const baileys = await import("baileys")
@@ -518,7 +520,7 @@ async function handleMessage(chatUpdate, m) {
               cmd.test(command) : cmd === command) :
             typeof plugin.command === "string" ?
               plugin.command === command : false
-        global.comando = command
+
 
         if (!isOwners && settings.self) return
 
@@ -544,7 +546,7 @@ async function handleMessage(chatUpdate, m) {
           const primaryBotInGroup = (participants || []).some(p => p.jid && areJidsSameUser(p.jid, global.db.data.chats[m.chat].primaryBot))
           const isMainPrimary = global.conn?.user?.jid && areJidsSameUser(global.db.data.chats[m.chat].primaryBot, global.conn.user.jid)
           if ((primaryBotConn && primaryBotInGroup) || isMainPrimary) {
-            throw !1
+            return
           } else {
             global.db.data.chats[m.chat].primaryBot = null
           }
@@ -593,31 +595,31 @@ async function handleMessage(chatUpdate, m) {
         const wa = plugin.botAdmin || plugin.admin || plugin.group || plugin || noPrefix || pluginPrefix || m.text.slice(0, 1) === pluginPrefix || plugin.command
         if (adminMode && !allowInAdminMode && !isOwner && m.isGroup && !isAdmin && wa) return
         if (plugin.rowner && plugin.owner && !(isROwner || isOwner)) {
-          fail("owner", m, this)
+          await fail("owner", m, this, command)
           continue
         }
         if (plugin.rowner && !isROwner) {
-          fail("rowner", m, this)
+          await fail("rowner", m, this, command)
           continue
         }
         if (plugin.owner && !isOwner) {
-          fail("owner", m, this)
+          await fail("owner", m, this, command)
           continue
         }
         if (plugin.premium && !isPrems) {
-          fail("premium", m, this)
+          await fail("premium", m, this, command)
           continue
         }
         if (plugin.group && !m.isGroup) {
-          fail("group", m, this)
+          await fail("group", m, this, command)
           continue
         }
         if (plugin.botAdmin && !isBotAdmin) {
-          fail("botAdmin", m, this)
+          await fail("botAdmin", m, this, command)
           continue
         }
         if (plugin.admin && !isAdmin) {
-          fail("admin", m, this)
+          await fail("admin", m, this, command)
           continue
         }
         m.isCommand = true
@@ -651,13 +653,22 @@ async function handleMessage(chatUpdate, m) {
         const commandStart = Date.now()
         let commandSuccess = true
         let commandErrorMsg = null
+        let commandErrorRef = null
         try {
           await plugin.call(this, m, extra)
         } catch (err) {
           m.error = err
-          console.error(err)
           commandSuccess = false
-          commandErrorMsg = err?.message || String(err)
+          if (err === false || err === 0) {
+            commandErrorMsg = 'COMMAND_ABORTED'
+          } else {
+            commandErrorRef = randomUUID().slice(0, 8)
+            commandErrorMsg = 'COMMAND_FAILED'
+            console.error('[COMMAND_FAILED]', { reference: commandErrorRef, plugin: name, command, errorType: err instanceof Error ? err.name : typeof err })
+            await safeReact(m, '✖️')
+            try { await conn.reply(m.chat, renderCommandError(commandErrorRef, usedPrefix), m) }
+            catch (replyError) { console.warn('[COMMAND_REPLY_FAILED]', { reference: commandErrorRef, errorType: replyError?.name || typeof replyError }) }
+          }
         } finally {
           const responseTime = Date.now() - commandStart
           // Logging y métricas reales para el panel (comandos)
@@ -680,7 +691,7 @@ async function handleMessage(chatUpdate, m) {
                 id: panel.logsCounter++,
                 usuario: m.sender,
                 comando: `${usedPrefix}${command}`,
-                detalles: typeof m.text === 'string' ? m.text : '',
+                detalles: `${usedPrefix}${command}`,
                 grupo: m.isGroup ? m.chat : '',
                 fecha: new Date().toISOString(),
                 tipo: 'comando',
@@ -691,6 +702,7 @@ async function handleMessage(chatUpdate, m) {
                   success: commandSuccess,
                   responseTime,
                   error: commandSuccess ? null : commandErrorMsg,
+                  errorReference: commandErrorRef,
                 }
               })
               const maxLogs = parseInt(process.env.PANEL_LOGS_MAX || '2000', 10)
@@ -744,15 +756,11 @@ async function handleMessage(chatUpdate, m) {
   }
 }
 
-global.dfail = (type, m, conn) => {
-  const msg = {
-    rowner: `『✦』El comando *${comando}* solo puede ser usado por los creadores del bot.`,
-    premium: `『✦』El comando *${comando}* solo puede ser usado por los usuarios premium.`,
-    group: `『✦』El comando *${comando}* solo puede ser usado en grupos.`,
-    admin: `『✦』El comando *${comando}* solo puede ser usado por los administradores del grupo.`,
-    botAdmin: `『✦』Para ejecutar el comando *${comando}* debo ser administrador del grupo.`
-  }[type]
-  if (msg) return conn.reply(m.chat, msg, m).then(_ => m.react('✖️'))
+global.dfail = async (type, m, conn, command = "") => {
+  const msg = renderPermission(type, command)
+  if (!msg) return
+  await conn.reply(m.chat, msg, m)
+  await safeReact(m, "✖️")
 }
 let file = global.__filename(import.meta.url, true)
 watchFile(file, async () => {

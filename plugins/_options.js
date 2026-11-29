@@ -23,11 +23,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'welcome': case 'bienvenida': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.welcome = isEnable
@@ -43,11 +43,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'modoadmin': case 'onlyadmin': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.modoadmin = isEnable
@@ -63,11 +63,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'detect': case 'alertas': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.detect = isEnable
@@ -83,11 +83,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'antilink': case 'antienlace': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.antiLink = isEnable
@@ -103,11 +103,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'nsfw': case 'modohorny': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.nsfw = isEnable
@@ -123,11 +123,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'economy': case 'economia': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.economy = isEnable
@@ -143,11 +143,11 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
     case 'rpg': case 'gacha': {
       if (!m.isGroup) {
         if (!isOwner) {
-          global.dfail('group', m, conn)
+          await global.dfail('group', m, conn, command)
           throw false
         }
       } else if (!isAdmin) {
-        global.dfail('admin', m, conn)
+        await global.dfail('admin', m, conn, command)
         throw false
       }
       chat.gacha = isEnable

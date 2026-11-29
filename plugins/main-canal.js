@@ -1,17 +1,18 @@
-let handler = async (m, { conn, usedPrefix }) => {
+import { sendCard } from '../lib/oguri-ui.js'
+const handler = async (m, { conn }) => {
   const channelUrl = String(global.channel || '').trim()
-  if (!channelUrl) return conn.reply(m.chat, 'No hay canal configurado en este bot.', m)
-  return conn.reply(
-    m.chat,
-    `Canal de la desarrolladora:
-${channelUrl}
-`,
-    m
-  )
+  let valid = false
+  try {
+    const url = new URL(channelUrl)
+    valid = url.protocol === 'https:' && ['whatsapp.com', 'www.whatsapp.com'].includes(url.hostname) && /^\/channel\/[A-Za-z0-9_-]+\/?$/.test(url.pathname) && !url.username && !url.password
+  } catch {}
+  return sendCard(conn, m, valid ? {
+    title: 'NUESTRA COMUNIDAD',
+    body: 'Descubre novedades, actualizaciones y avisos de OguriCap.',
+    lines: [channelUrl], footer: 'OguriCap · Canal oficial'
+  } : { title: 'CANAL OFICIAL', body: 'El canal oficial todavía no está configurado.' })
 }
-
 handler.help = ['canal']
 handler.tags = ['info']
 handler.command = ['canal', 'channel']
-
 export default handler

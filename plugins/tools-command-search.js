@@ -1,4 +1,5 @@
 import { buildPublicCommandCatalog, searchCommands } from '../lib/command-catalog.js'
+import { sendCard } from '../lib/oguri-ui.js'
 
 const handler = async (m, { conn, usedPrefix, text }) => {
   const prefix = usedPrefix || '#'
@@ -19,8 +20,7 @@ const handler = async (m, { conn, usedPrefix, text }) => {
       item.botAdmin && 'Bot admin', item.premium && 'Premium'].filter(Boolean)
     return `✧ *${prefix}${item.name}*${restrictions.length ? ' · ' + restrictions.join(' / ') : ''}`
   })
-  return conn.reply(m.chat,
-    ['୨୧ *EXPLORADOR DE COMANDOS*', '', ...lines, '', `> Más categorías: ${prefix}menu`].join('\n'), m)
+  return sendCard(conn, m, { title: 'EXPLORADOR DE COMANDOS', lines, footer: `Más categorías: ${prefix}menu` })
 }
 
 handler.help = ['buscarcomando <término>']
