@@ -4,7 +4,7 @@ process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
 if (!process.env.JWT_SECRET) { console.error('FATAL: JWT_SECRET is not set'); process.exit(1) }
-import { logger, logEvent } from './lib/logger.js'
+import { logger, logEvent, connectedAccount } from './lib/logger.js'
 import './lib/patch-jimp-runtime.js'
 import './settings.js'
 import './plugins/_allfake.js'
@@ -1298,6 +1298,7 @@ async function connectionUpdate(update) {
   const sourceSocket = this
   if (sourceSocket !== global.conn) return
   const { connection, lastDisconnect, isNewLogin, qr } = update
+  const previousConnection = sourceSocket.oguriConnectionState
   if (connection) sourceSocket.oguriConnectionState = connection
 
   // Actualizar estado global para el panel
@@ -1341,6 +1342,7 @@ async function connectionUpdate(update) {
 
   // Actualizar último seen
   if (connection === 'open') {
+    if(previousConnection !== 'open')logEvent('SESSION_CONNECTED',{instance:'main',...connectedAccount(sourceSocket)})
     global.panelApiLastSeen = new Date().toISOString()
     global.stopped = 'open'
     global.__mainReconnectAttempts = 0
@@ -1415,10 +1417,7 @@ async function connectionUpdate(update) {
   }
   
   if (connection === "open") {
-    const userJid = jidNormalizedUser(global.conn.user.id)
-    const userName = global.conn.user.name || global.conn.user.verifiedName || "Desconocido"
     await joinChannels(conn)
-    console.log(chalk.green.bold(`[ ✿ ] Conectado a: ${userName}`))
     // Limpiar QR del panel
     global.panelApiMainQr = null
     global.panelApiMainDisconnect = false

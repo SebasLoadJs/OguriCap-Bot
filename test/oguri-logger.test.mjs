@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Writable} from 'node:stream'
-import {createOguriLogger,sanitizeEvent} from '../src/core/logging/logger.js'
+import {createOguriLogger,sanitizeEvent,connectedAccount} from '../src/core/logging/logger.js'
 test('structured events never retain raw content or identifiers',()=>{
  const data=sanitizeEvent('COMMAND_FAILED',{plugin:'tools-sticker.js',reference:'deadbeef',durationMs:22,token:'secret',text:'private',sender:'123@s.whatsapp.net'})
  assert.deepEqual(data.context,{plugin:'tools-sticker.js',reference:'deadbeef',durationMs:22})
@@ -27,5 +27,21 @@ test('plain terminal includes component and event without raw secrets',()=>{
  assert.match(lines.join(''),/WhatsApp[\s\S]*Mensaje recibido/)
  assert.ok(!lines.join('').includes('secret'))
  assert.ok(!lines.join('').includes('\x1b'))
+ log.close()
+})
+
+test('connected account identifies the real phone and pushname, not device or LID digits',()=>{
+ assert.deepEqual(connectedAccount({user:{id:'595981000000:17@s.whatsapp.net',name:'Oguri Cap'}}),{phone:'+595981000000',pushname:'Oguri Cap'})
+ assert.equal(connectedAccount({user:{id:'123456789@lid'}}).phone,undefined)
+ assert.equal(connectedAccount({user:{id:'123456789@lid'},authState:{creds:{me:{id:'595981000001@s.whatsapp.net',name:'Subbot'}}}}).phone,'+595981000001')
+})
+test('connection details appear locally but are excluded from shared history and panel subscribers',()=>{
+ const lines=[],observed=[],stream=new Writable({write(chunk,enc,cb){lines.push(String(chunk));cb()}})
+ const log=createOguriLogger({format:'aurora',stream,onEvent:e=>observed.push(e)})
+ log.event('SESSION_CONNECTED',{instance:'subbot',phone:'+595981000000',pushname:'Oguri\nCap\x1b',token:'secret'})
+ assert.match(lines.join(''),/Subbot.*Número: \+595981000000.*Pushname: Oguri Cap/)
+ assert.ok(!lines.join('').includes('secret'))
+ assert.deepEqual(log.recent()[0].context,{instance:'subbot'})
+ assert.deepEqual(observed[0].context,{instance:'subbot'})
  log.close()
 })

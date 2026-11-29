@@ -1,3 +1,4 @@
+import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState } from '../lib/connection-health.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
@@ -533,6 +534,7 @@ export async function yukiJadiBot(options) {
       }, 180000)
       async function connectionUpdate(update) {
         if (this !== sock || terminal) return
+        const previousConnection = sock.oguriConnectionState
         if (update?.connection) sock.oguriConnectionState = update.connection
         const { connection, lastDisconnect, isNewLogin, qr } = update
         const sessionDirBase = path.basename(resolvedSessionPath || pathYukiJadiBot || '')
@@ -802,6 +804,7 @@ export async function yukiJadiBot(options) {
         }
         if (global.db.data == null) loadDatabase()
         if (connection == `open`) {
+          if(previousConnection !== 'open')logEvent('SESSION_CONNECTED',{instance:'subbot',...connectedAccount(sock)})
           clearTimeout(cleanupTimer)
           clearReconnectTimer()
           reconnectInProgress = false
@@ -811,8 +814,8 @@ export async function yukiJadiBot(options) {
           if (!global.db.data?.users) loadDatabase()
           // Asegurar que el SUBBOT (su propia cuenta) siga los canales configurados
           let userName, userJid
-          userName = sock.authState.creds.me.name || 'Anónimo'
-          userJid = sock.authState.creds.me.jid || sock.authState.creds.me.id || notifyJid || ''
+          userName = connectedAccount(sock).pushname || 'Anónimo'
+          userJid = sock.authState?.creds?.me?.jid || sock.authState?.creds?.me?.id || sock.user?.id || notifyJid || ''
           try {
             const phone =
               normalizeWhatsAppNumber(sock?.user?.jid ? String(sock.user.jid).split('@')[0] : '') ||
@@ -916,7 +919,6 @@ export async function yukiJadiBot(options) {
               updated_at: new Date().toISOString()
             })
           } catch { }
-          console.log(chalk.bold.cyanBright(`\n❒⸺⸺⸺⸺【• SUB-BOT •】⸺⸺⸺⸺❒\n│\n│ ❍ ${userName} (+${path.basename(pathYukiJadiBot)}) conectado exitosamente.\n│\n❒⸺⸺⸺【• CONECTADO •】⸺⸺⸺❒`))
           sock.isInit = true
           sock.uptime = sock.uptime || Date.now()
           upsertSubbotConn(sock)
