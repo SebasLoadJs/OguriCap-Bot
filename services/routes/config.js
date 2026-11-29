@@ -85,6 +85,7 @@ export async function handleConfig({ req, res, url, panelDb }) {
   if (pathname === '/api/config' && method === 'GET') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const config = buildConfig(panelDb)
     const versions = panelDb?.configVersions || []
     return json(res, 200, {
@@ -260,6 +261,9 @@ export async function handleConfig({ req, res, url, panelDb }) {
 
   // ── GET /api/config/email/status ──────────────────────────────────────────
   if (pathname === '/api/config/email/status' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const { getEmailServiceStatus } = await import('../email/index.js')
       return json(res, 200, getEmailServiceStatus?.() || { configured: false })
@@ -268,6 +272,9 @@ export async function handleConfig({ req, res, url, panelDb }) {
 
   // ── GET /api/config/email/preview/:type ───────────────────────────────────
   if (pathname.startsWith('/api/config/email/preview/') && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const type = pathname.split('/').pop()
       const { getEmailTemplatePreview } = await import('../email/index.js')
@@ -280,6 +287,7 @@ export async function handleConfig({ req, res, url, panelDb }) {
   if (pathname === '/api/config/email/verify' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const { verifySmtp } = await import('../email/index.js')
       const result = await verifySmtp?.()
@@ -291,6 +299,7 @@ export async function handleConfig({ req, res, url, panelDb }) {
   if (pathname === '/api/config/email/test' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     try {
       const { sendTestEmail } = await import('../email/index.js')

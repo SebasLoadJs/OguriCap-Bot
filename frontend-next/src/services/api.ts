@@ -654,10 +654,8 @@ class ApiService {
   }
 
   async uploadMultimedia(file: File) {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await this.api.post('/api/multimedia/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    const response = await this.api.post(`/api/multimedia/upload?filename=${encodeURIComponent(file.name)}`, file, {
+      headers: { 'Content-Type': file.type || 'application/octet-stream' }
     });
     return response.data;
   }

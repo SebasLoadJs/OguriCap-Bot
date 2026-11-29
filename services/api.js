@@ -1,3 +1,4 @@
+import { mediaRoot,sendPrivateFile,canAccessMedia } from './lib/media-security.js'
 import { readinessSnapshot } from '../lib/connection-health.js'
 /**
  * api/api.js — Servidor HTTP principal del panel
@@ -8,7 +9,7 @@ import fs from 'fs'
 import path from 'path'
 import mime from 'mime-types'
 
-import { withCors, getClientIP, getTokenFromRequest, isAllowedIP, getUserFromToken, json } from './middleware/core.js'
+import { withCors, getClientIP, getTokenFromRequest, isAllowedIP, getUserFromToken, getJwtAuth, json } from './middleware/core.js'
 import { apiLimiter, jwtLimiter } from './middleware/rate-limit.js'
 
 import { handleAuth }          from './routes/auth.js'
@@ -154,17 +155,22 @@ function ensurePanelDb() {
 }
 
 // ─── Archivos estáticos ───────────────────────────────────────────────────────
-function serveStatic(req, res, pathname) {
-  const isMedia = pathname.startsWith('/media/')
-  const root = path.join(process.cwd(), isMedia ? 'storage/media' : 'storage/library')
-  const rel = decodeURIComponent(pathname.slice(isMedia ? 7 : 9)).replace(/\\/g, '/')
-  if (!rel || rel.includes('..')) { res.statusCode = 400; res.end('Bad request'); return }
-  const filePath = path.resolve(root, rel)
-  if (!filePath.startsWith(path.resolve(root))) { res.statusCode = 400; res.end('Bad request'); return }
-  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) { res.statusCode = 404; res.end('Not found'); return }
-  res.statusCode = 200
-  res.setHeader('Content-Type', mime.lookup(filePath) || 'application/octet-stream')
-  fs.createReadStream(filePath).pipe(res)
+async function serveStatic(req,res,pathname) {
+  const auth=await getJwtAuth(req)
+  if(!auth.ok)return json(res,auth.status,{error:auth.error})
+  const isMedia=pathname.startsWith('/media/')
+  const root=mediaRoot(isMedia?'media':'library')
+  try {
+    const relative=decodeURIComponent(pathname.slice(isMedia?7:9))
+    const records=global.db?.data?.panel?.multimedia || global.db?.data?.multimedia || {}
+    const record=Object.values(records).find(r=>r?.path && path.resolve(r.path)===path.resolve(root,relative))
+    // Library and legacy contribution files lack reliable per-file ownership; admin-only until migrated.
+    if(!canAccessMedia(auth.user,record))return json(res,403,{error:'Sin permisos'})
+    return await sendPrivateFile(res,root,relative)
+  } catch(error) {
+    if(res.headersSent){res.destroy();return}
+    return json(res,error.status||404,{error:'Archivo no disponible'})
+  }
 }
 
 // ─── Servidor ─────────────────────────────────────────────────────────────────
@@ -188,7 +194,7 @@ export async function startPanelApi({ port, host } = {}) {
 
       // Archivos estáticos
       if (method === 'GET' && (pathname.startsWith('/media/') || pathname.startsWith('/library/'))) {
-        return serveStatic(req, res, pathname)
+        return await serveStatic(req, res, pathname)
       }
 
       // Readiness is separate from HTTP liveness and does not perform database I/O.
@@ -267,7 +273,9 @@ export async function startPanelApi({ port, host } = {}) {
       return json(res, 404, { error: 'Ruta no encontrada' })
 
     } catch (err) {
-      console.error('[api] Error no manejado:', err)
+      if (err?.code === 'LIMIT_BODY') return json(res, 413, { error: 'Solicitud demasiado grande' })
+      if (err?.code === 'INVALID_JSON') return json(res, 400, { error: 'JSON inválido' })
+      console.error('[api] Error no manejado:', err?.name || 'Error')
       try { json(res, 500, { error: 'Error interno del servidor' }) } catch {}
     }
   })

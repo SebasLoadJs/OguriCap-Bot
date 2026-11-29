@@ -16,13 +16,8 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     disableDevLogs: true,
     runtimeCaching: [
       {
-        urlPattern: /^\/api\//,
-        handler: 'NetworkFirst',
-        options: {
-          cacheName: 'api-cache',
-          networkTimeoutSeconds: 10,
-          expiration: { maxEntries: 64, maxAgeSeconds: 60 * 5 },
-        },
+        urlPattern: /\/(api|media|library)\//,
+        handler: 'NetworkOnly',
       },
       {
         urlPattern: /\.(png|jpg|jpeg|svg|gif|webp|avif|ico)$/,

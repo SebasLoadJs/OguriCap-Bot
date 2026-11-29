@@ -140,9 +140,9 @@ export function getUserFromToken(token) {
 // ─── Body ─────────────────────────────────────────────────────────────────────
 export async function readJson(req) {
   if (req._parsedBody !== undefined) return req._parsedBody
-  let raw = ''
-  for await (const c of req) raw += c
-  const parsed = raw ? JSON.parse(raw) : {}
+  const raw = (await readBodyBuffer(req, { limitBytes: 2 * 1024 * 1024 })).toString('utf8')
+  let parsed
+  try { parsed = raw ? JSON.parse(raw) : {} } catch { throw Object.assign(new Error('Invalid JSON'), {code:'INVALID_JSON'}) }
   req._parsedBody = parsed
   return parsed
 }
