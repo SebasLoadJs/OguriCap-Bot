@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {premiumStatus,premiumQuote,buyPremium} from '../lib/premium-engine.js'
+import {premiumStatus,premiumQuote,buyPremium,updatePremium,expirePremium,listPremiumUsers} from '../lib/premium-engine.js'
 const now=1700000000000
 test('expiry is enforced immediately and legacy permanent grants remain valid',()=>{
  assert.equal(premiumStatus({premium:true,premiumTime:now},{now}).active,false)
@@ -32,4 +32,32 @@ test('insufficient funds and permanent access never charge the user',()=>{
  assert.equal(user.coin,5)
  assert.equal(buyPremium(user,1,'h',{now,owner:true}).reason,'permanent')
  assert.equal(premiumQuote(1,'m').total,51000)
+})
+
+test('admin grants extend or replace safely without charging balances',()=>{
+ const user={coin:12,bank:20,premium:true,premiumTime:now+1000}
+ assert.equal(updatePremium(user,{mode:'extend',amount:1,unit:'d',now}).expiresAt,now+86401000)
+ assert.equal(updatePremium(user,{mode:'replace',amount:1,unit:'d',now}).expiresAt,now+86400000)
+ const before={...user}
+ assert.equal(updatePremium(user,{mode:'extend',amount:-1,now}).ok,false)
+ assert.deepEqual(user,before)
+ assert.equal(updatePremium(user,{mode:'permanent',now}).ok,true)
+ assert.equal(user.premiumTime,0)
+ assert.equal(updatePremium(user,{mode:'extend',amount:1,now}).reason,'permanent')
+ assert.equal(updatePremium(user,{mode:'revoke',now}).ok,true)
+ assert.equal(user.premium,false)
+ assert.equal(user.coin,12)
+})
+test('expiry cleanup is idempotent and preserves permanent memberships',()=>{
+ const user={premium:true,premiumTime:now}
+ assert.equal(expirePremium(user,now),true)
+ assert.equal(expirePremium(user,now),false)
+ assert.equal(expirePremium({premium:true,premiumTime:0},now),false)
+})
+test('active list excludes expired grants and deduplicates configured permanent users',()=>{
+ const users={'111@s.whatsapp.net':{premium:true,premiumTime:now},'222@s.whatsapp.net':{premium:true,premiumTime:now+100},'333@s.whatsapp.net':{premium:true,premiumTime:0}}
+ const list=listPremiumUsers(users,['+222'],now)
+ assert.equal(list.length,2)
+ assert.equal(list.find(x=>x.jid==='222@s.whatsapp.net').source,'allowlist')
+ assert.equal(list.find(x=>x.jid==='333@s.whatsapp.net').expiresAt,null)
 })

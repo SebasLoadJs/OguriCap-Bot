@@ -1,3 +1,4 @@
+import {premiumStatus} from '../lib/premium-engine.js'
 import { xpRange } from '../lib/levelling.js'
 import moment from 'moment-timezone'
 import fetch from 'node-fetch'
@@ -26,8 +27,9 @@ const rank = sorted.findIndex(u => u.jid === userId) + 1
 const progreso = (() => {
 let datos = xpRange(nivel, global.multiplier)
 return `${exp - datos.min} => ${datos.xp} _(${Math.floor(((exp - datos.min) / datos.xp) * 100)}%)_` })()
-const premium = user.premium || global.prems.map(v => v.replace(/\D+/g, '') + '@s.whatsapp.net').includes(userId)
-const isLeft = premium ? (global.prems.includes(userId.split('@')[0]) ? 'Permanente' : (user.premiumTime ? await formatTime(user.premiumTime - Date.now()) : '—')) : '—'
+const entitlement = premiumStatus(user,{sender:userId,allowlist:global.prems})
+const premium = entitlement.active
+const isLeft = premium ? (entitlement.expiresAt ? await formatTime(entitlement.expiresAt-Date.now()) : 'Permanente') : '—'
 const favId = user.favorite
 const favLine = favId && global.db.data.characters?.[favId] ? `\n๑ Claim favorito » *${global.db.data.characters[favId].name || '???'}*` : ''
 const ownedIDs = Object.entries(global.db.data.characters).filter(([, c]) => c.user === userId).map(([id]) => id)

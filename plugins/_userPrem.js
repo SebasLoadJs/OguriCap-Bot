@@ -1,12 +1,12 @@
-const handler = (m) => m
-export async function all(m) {
-for (const user of Object.values(global.db.data.users)) {
-if (user.premiumTime != 0 && user.premium) {
-if (new Date() * 1 >= user.premiumTime) {
-user.premiumTime = 0
-user.premium = false
-const JID = Object.keys(global.db.data.users).find((key) => global.db.data.users[key] === user)
-const usuarioJid = JID.split`@`[0]
-const textoo = `「✐」@${usuarioJid} Se agotó tu tiempo como usuario premium`
-await this.sendMessage(JID, {text: textoo, mentions: [JID]}, {quoted: m })
-}}}}
+import {expirePremium,premiumStatus} from '../lib/premium-engine.js'
+
+// Entitlement checks are immediate. Cleanup only touches the current sender,
+// avoiding a full user scan and a burst of DMs for every incoming message.
+export async function all(m){
+ const jid=m?.sender,user=global.db?.data?.users?.[jid]
+ if(!user||!expirePremium(user))return
+ if(premiumStatus(user,{sender:jid,allowlist:global.prems}).active)return
+ try{
+  await this.sendMessage(jid,{text:'୨୧ *PREMIUM*\n\nTu membresía temporal ha finalizado.'})
+ }catch{ /* expiry remains committed if notification fails */ }
+}

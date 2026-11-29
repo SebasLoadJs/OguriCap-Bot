@@ -1,5 +1,4 @@
-import db from '../lib/database.js'
-import MessageType from 'baileys'
+import {updatePremium,premiumError,listPremiumUsers,normalizePremiumJid} from '../lib/premium-engine.js'
 
 const handler = async (m, { conn, text, args, command, isROwner }) => {
 if (!isROwner) return
@@ -40,50 +39,30 @@ m.reply(`❀ XP Añadido: *${xp}* \n@${who.split('@')[0]}, recibiste ${xp} XP`, 
 break
 }
 case 'addprem': {
-if (!who) return m.reply('❀ Por favor, menciona al usuario o cita un mensaje.')
-if (!user[who]) user[who] = { premiumTime: 0, premium: false }
-const premArgs = text.split(' ').filter(arg => arg)
-if (premArgs.length < 2) return m.reply('ꕥ Envía un tiempo válido\n> Ejemplo (1h, 2d, 3s, 4m).')
-await m.react('🕒')
-let tiempo = 0
-const cant = parseInt(premArgs[0])
-const unidad = premArgs[1]
-if (unidad === 'h') tiempo = 3600000 * cant
-else if (unidad === 'd') tiempo = 86400000 * cant
-else if (unidad === 's') tiempo = 604800000 * cant
-else if (unidad === 'm') tiempo = 2592000000 * cant
-else return m.react('✖️'), m.reply('ꕥ Tiempo inválido.\nOpciones:\n h = horas, d = días, s = semanas, m = meses')
-user[who].premiumTime = now < user[who].premiumTime ? user[who].premiumTime + tiempo : now + tiempo
-user[who].premium = true
-const timeLeft = await formatTime(user[who].premiumTime - now)
-await m.react('✔️')
-m.reply(`✰ Nuevo Usuario Premium!!!\n\nᰔᩚ Usuario » @${who.split('@')[0]}\nⴵ Tiempo Premium » ${cant}${unidad}\n✧ Tiempo Restante » ${timeLeft}`, null, { mentions: [who] })
+const jid=normalizePremiumJid(who)
+if(!jid)return m.reply('❀ Menciona al usuario o responde a su mensaje.')
+const parts=String(text||'').trim().replace(/^@\S+\s*/, '').split(/\s+/)
+if(parts.length!==2)return m.reply('ꕥ Ejemplo: addprem 1 d')
+const target=user[jid]||{}
+const result=updatePremium(target,{mode:'extend',amount:parts[0],unit:parts[1],now})
+if(!result.ok)return m.reply(premiumError(result.reason))
+if(!user[jid])user[jid]=target
+await conn.reply(m.chat,'✧ Premium añadido para @'+jid.split('@')[0]+'\nVence: '+new Date(result.expiresAt).toISOString(),m,{mentions:[jid]})
 break
 }
 case 'delprem': {
-if (!who) return m.reply('❀ Por favor, menciona al usuario o cita un mensaje.')  
-if (!user[who]?.premiumTime) return m.react('✖️'), m.reply('ꕥ El usuario no es premium.')
-await m.react('🕒')
-user[who].premiumTime = 0
-user[who].premium = false
-await m.react('✔️')
-m.reply(`❀ @${who.split('@')[0]} ya no es usuario premium.`, null, { mentions: [who] })
+const jid=normalizePremiumJid(who)
+if(!jid||!user[jid])return m.reply('ꕥ Usuario no encontrado.')
+updatePremium(user[jid],{mode:'revoke',now})
+const permanent=listPremiumUsers({},global.prems,now).some(entry=>entry.jid===jid)
+await conn.reply(m.chat,permanent?'✧ Membresía local revocada. El acceso de configuración sigue activo.':'✧ Membresía local revocada para @'+jid.split('@')[0],m,{mentions:[jid]})
 break
 }
 case 'listprem': {
-await m.react('🕒')
-const perm = (global.prems || []).map(v => v.replace(/[^0-9]/g, '') + '@s.whatsapp.net').filter(v => v !== conn.user.jid)
-const listaPermanentes = perm.map(v => `│ Usuario: @${v.replace(/@.+/, '')}`).join('\n')
-const userList = Object.entries(user).filter(([_, v]) => v.premiumTime).map(([key, value]) => ({ ...value, jid: key }))
-const sorted = userList.sort((a, b) => a.premiumTime - b.premiumTime)
-const len = args[0] ? Math.min(100, Math.max(parseInt(args[0]), 10)) : Math.min(10, sorted.length)
-const listaTemporales = await Promise.all(sorted.slice(0, len).map(async ({ jid, premiumTime }) => {
-return `┌─⊷ \n│ Usuario: @${jid.split('@')[0]}\n│ Expira en: ${premiumTime > 0 ? await formatTime(premiumTime - now) : 'Expirado'}\n└───────────`
-}))
-const textList = `≡ PREMIUM PERMANENTE\n\n❖ Total: ${perm.length}\n┌─⊷\n${listaPermanentes}\n└───────────\n\n≡ USUARIOS PREMIUM\n❖ Total: ${sorted.length} \n${listaTemporales.join('\n')}`
-const mentions = [...perm, ...sorted.slice(0, len).map(({ jid }) => jid)]
-await m.react('✔️')
-conn.reply(m.chat, textList, m, { mentions })
+const members=listPremiumUsers(user,global.prems,now)
+const count=/^\d+$/.test(String(args?.[0]||''))?Math.min(50,Math.max(1,Number(args[0]))):10
+const selected=members.slice(0,count)
+await conn.reply(m.chat,['୨୧ *PREMIUM ACTIVO*','Total: '+members.length,...selected.map(entry=>'✧ @'+entry.jid.split('@')[0]+' · '+(entry.expiresAt?new Date(entry.expiresAt).toISOString():'Permanente'))].join('\n'),m,{mentions:selected.map(x=>x.jid)})
 break
 }}} catch (error) {
 m.reply(`⚠︎ Se ha producido un problema.\n> Usa ${command} report para informarlo.\n\n${error.message}`)
@@ -91,19 +70,8 @@ m.reply(`⚠︎ Se ha producido un problema.\n> Usa ${command} report para infor
 
 handler.help = ['addcoin', 'addxp', 'addprem', 'delprem', 'listprem']
 handler.tags = ['owner']
+handler.rowner = true
 handler.command = ['addcoin', 'addxp', 'addprem', 'delprem', 'listprem']
 
 export default handler
 
-async function formatTime(ms) {
-let s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24)
-let months = Math.floor(d / 30), weeks = Math.floor((d % 30) / 7)
-s %= 60; m %= 60; h %= 24; d %= 7
-let t = months ? [`${months} mes${months > 1 ? 'es' : ''}`] :
-weeks ? [`${weeks} semana${weeks > 1 ? 's' : ''}`] :
-d ? [`${d} día${d > 1 ? 's' : ''}`] : []
-if (h) t.push(`${h} hora${h > 1 ? 's' : ''}`)
-if (m) t.push(`${m} minuto${m > 1 ? 's' : ''}`)
-if (s) t.push(`${s} segundo${s > 1 ? 's' : ''}`)
-return t.length > 1 ? t.slice(0, -1).join(' ') + ' y ' + t.slice(-1) : t[0]
-}

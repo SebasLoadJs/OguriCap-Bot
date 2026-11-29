@@ -1,3 +1,4 @@
+import {normalizePremiumJid,updatePremium,premiumError} from '../lib/premium-engine.js'
 /**
  * Módulo de acciones del panel que se aplican al bot
  * Sincroniza las acciones del panel con la base de datos del bot
@@ -109,20 +110,16 @@ export async function setUserBanned(userId, banned, reason = '') {
 /**
  * Establece un usuario como premium
  */
-export async function setUserPremium(userId, premium, duration = 0) {
-  if (!global.db?.data?.users) return { success: false, error: 'DB no disponible' }
-  
-  const jid = userId.includes('@') ? userId : `${userId}@s.whatsapp.net`
-  const user = global.db.data.users[jid] || (global.db.data.users[jid] = {})
-  
-  user.premium = Boolean(premium)
-  if (premium && duration > 0) {
-    user.premiumTime = Date.now() + (duration * 24 * 60 * 60 * 1000) // días a ms
-  } else if (!premium) {
-    user.premiumTime = 0
-  }
-  
-  return { success: true, userId: jid, premium, premiumTime: user.premiumTime }
+export async function setUserPremium(userId,premium,duration=0){
+ const users=global.db?.data?.users
+ if(!users)return {success:false,error:'DB no disponible'}
+ const jid=normalizePremiumJid(userId)
+ if(!jid||typeof premium!=='boolean'||!Number.isSafeInteger(duration)||duration<0||duration>366)return {success:false,error:'Parámetros inválidos'}
+ const user=users[jid]||{}
+ const result=updatePremium(user,{mode:!premium?'revoke':duration===0?'permanent':'replace',amount:duration,unit:'d'})
+ if(!result.ok)return {success:false,error:premiumError(result.reason)}
+ if(!users[jid])users[jid]=user
+ return {success:true,userId:jid,premium:user.premium,premiumTime:user.premiumTime}
 }
 
 /**

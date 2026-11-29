@@ -261,21 +261,18 @@ export async function handleSupport({ req, res, url, panelDb }) {
     const jid = decodeURIComponent(promoteMatch[1])
     const body = await readJson(req)
     const role = safeString(body?.role || 'member')
+    if(!['member','admin','premium'].includes(role))return json(res,400,{error:'Rol inválido'})
     const givePremium = role === 'admin' || role === 'premium'
-    try {
-      const { setUserPremium } = await import('../panel-actions.js')
-      await setUserPremium(jid, givePremium, 0)
-      if (global.db?.write) await global.db.write()
-    } catch {
-      // fallback
-      if (!global.db?.data?.users) global.db.data.users = {}
-      global.db.data.users[jid] ||= {}
-      global.db.data.users[jid].premium = givePremium
+    try{
+      const {setUserPremium}=await import('../panel-actions.js')
+      const result=await setUserPremium(jid,givePremium,0)
+      if(!result.success)return json(res,400,{error:result.error})
+      global.db.data.users[result.userId].role=role
+      if(global.db?.write)await global.db.write()
+      return json(res,200,{success:true,jid:result.userId,role,premium:result.premium,premiumTime:result.premiumTime})
+    }catch{
+      return json(res,503,{error:'No se pudo confirmar el cambio de membresía'})
     }
-    // También guardar role para que el panel lo muestre correctamente
-    if (global.db?.data?.users?.[jid]) global.db.data.users[jid].role = role
-    if (global.db?.write) await global.db.write()
-    return json(res, 200, { success: true, jid, role, premium: givePremium })
   }
 
   // ── /api/chat ─────────────────────────────────────────────────────────────
