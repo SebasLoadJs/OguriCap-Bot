@@ -1,0 +1,57 @@
+name: Compatible Dependency Candidates
+on:
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/dependency-candidates.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: bot
+            directory: .
+          - name: panel
+            directory: frontend-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Generate compatible candidate lockfile without lifecycle scripts
+        working-directory: ${{ matrix.directory }}
+        run: npm update --package-lock-only --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+      - name: Verify direct manifest unchanged
+        run: |
+          git diff --exit-code -- package.json frontend-next/package.json
+          node scripts/dependency-audit.mjs check "${{ matrix.directory }}"
+      - name: Save candidate diff
+        run: |
+          git diff -- "${{ matrix.directory }}/package-lock.json" > "$RUNNER_TEMP/candidate.patch"
+          git diff --stat -- "${{ matrix.directory }}/package-lock.json"
+      - name: Re-audit candidate
+        working-directory: ${{ matrix.directory }}
+        shell: bash
+        run: |
+          set +e
+          npm audit --package-lock-only --omit=dev --json > "$RUNNER_TEMP/audit-production.json"
+          npm audit --package-lock-only --json > "$RUNNER_TEMP/audit-full.json"
+          set -e
+      - name: Publish candidate results
+        run: node scripts/dependency-audit.mjs report "$RUNNER_TEMP/audit-production.json" "$RUNNER_TEMP/audit-full.json" "${{ matrix.name }}"
+      - name: Save reviewable candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.name }}
+          path: |
+            ${{ matrix.directory }}/package-lock.json
+            ${{ runner.temp }}/candidate.patch
+            ${{ runner.temp }}/audit-production.json
+            ${{ runner.temp }}/audit-full.json
+          retention-days: 14

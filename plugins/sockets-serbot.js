@@ -17,19 +17,12 @@ import pino from 'pino'
 import chalk from 'chalk'
 import util from 'util'
 import * as ws from 'ws'
-import { spawn, exec } from 'child_process'
 const { CONNECTING } = ws
 import { makeWASocket } from '../lib/simple.js'
 import { getWAVersion } from '../lib/wa-version.js'
 import { getSubbotCapacityInfo } from '../lib/subbot-capacity.js'
 import { fileURLToPath } from 'url'
 import { sendTemplateNotification } from '../services/notification/index.js'
-let crm1 = "Y2QgcGx1Z2lucy"
-let crm2 = "A7IG1kNXN1b"
-let crm3 = "SBpbmZvLWRvbmFyLmpz"
-let crm4 = "IF9hdXRvcmVzcG9uZGVyLmpzIGluZm8tYm90Lmpz"
-let drm1 = ""
-let drm2 = ""
 let rtx = "*❀ SER BOT • MODE QR*\n\n✰ Con otro celular o en la PC escanea este QR para convertirte en un *Sub-Bot* Temporal.\n\n\`1\` » Haga clic en los tres puntos en la esquina superior derecha\n\n\`2\` » Toque dispositivos vinculados\n\n\`3\` » Escanee este codigo QR para iniciar sesion con el bot\n\n✧ ¡Este código QR expira en 45 segundos!."
 let rtx2 = "*❀ SER BOT • MODE CODE*\n\n✰ Usa este Código para convertirte en un *Sub-Bot* Temporal.\n\n\`1\` » Haga clic en los tres puntos en la esquina superior derecha\n\n\`2\` » Toque dispositivos vinculados\n\n\`3\` » Selecciona Vincular con el número de teléfono\n\n\`4\` » Escriba el Código para iniciar sesion con el bot\n\n✧ No es recomendable usar tu cuenta principal."
 const __filename = fileURLToPath(import.meta.url)
@@ -360,6 +353,8 @@ function generateSubbotCode(phoneNumber, sessionCode) {
 }
 let handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
   if (conn.isSubBot) return // solo el bot principal puede crear subbots
+  if (m.isGroup) return m.reply('ꕥ Por seguridad, solicita la vinculación en un chat privado con el bot.')
+  if ((args || []).some(a => !/^(?:--code|code|\d{8,15})$/.test(String(a)))) return m.reply('ꕥ Usa QR o código de vinculación. No envíes credenciales de sesión.')
   if (!globalThis.db.data.settings[conn.user.jid].jadibotmd) return m.reply(`ꕥ El Comando *${command}* está desactivado temporalmente.`)
   let time = global.db.data.users[m.sender].Subs + 120000
   if (new Date - global.db.data.users[m.sender].Subs < 120000) return conn.reply(m.chat, `ꕥ Debes esperar ${msToTime(time - new Date())} para volver a vincular un *Sub-Bot.*`, m)
@@ -415,18 +410,14 @@ export async function yukiJadiBot(options) {
     if (args[1]) args[1] = args[1].replace(/^--code$|^code$/, "").trim()
     if (args[0] == "") args[0] = undefined
   }
-  const pathCreds = path.join(pathYukiJadiBot, "creds.json")
-  if (!fs.existsSync(pathYukiJadiBot)) {
-    fs.mkdirSync(pathYukiJadiBot, { recursive: true })
+  // Credentials are managed solely by useMultiFileAuthState, never imported from chat arguments.
+  if (args.some(a => a != null && a !== '' && !/^(?:--code|code|\d{8,15})$/.test(String(a)))) {
+    return { success: false, error: 'invalid_link_arguments' }
   }
-  try {
-    args[0] && args[0] != undefined ? fs.writeFileSync(pathCreds, JSON.stringify(JSON.parse(Buffer.from(args[0], "base64").toString("utf-8")), null, '\t')) : ""
-  } catch {
-    if (m?.chat) conn.reply(m.chat, `ꕥ Use correctamente el comando » ${usedPrefix + command}`, m)
-    return { success: false, error: 'args invalidos' }
-  }
-  const comb = Buffer.from(crm1 + crm2 + crm3 + crm4, "base64")
-  return await new Promise((resolve) => exec(comb.toString("utf-8"), async (err, stdout, stderr) => {
+  if (options.fromCommand && m?.isGroup) return { success: false, error: 'private_chat_required' }
+  if (!fs.existsSync(pathYukiJadiBot)) fs.mkdirSync(pathYukiJadiBot, { recursive: true })
+  return await new Promise((resolve) => {
+    void (async () => {
     let resolved = false
     let requestTimer = null
     const resolveOnce = (payload) => {
@@ -444,7 +435,6 @@ export async function yukiJadiBot(options) {
       if (Number.isFinite(timeoutMs) && timeoutMs > 0) requestTimer = setTimeout(() => resolveOnce({ success: false, error: 'timeout' }), timeoutMs)
     }
     try {
-      const drmer = Buffer.from(drm1 + drm2, `base64`)
       // fetchLatestBaileysVersion del fork está roto (versión vieja → 405); usar resolver propio.
       let version = await getWAVersion()
       const msgRetry = (MessageRetryMap) => { }
@@ -1020,7 +1010,8 @@ export async function yukiJadiBot(options) {
     } catch (e) {
       resolveOnce({ success: false, error: e?.message || String(e) })
     }
-  }))
+    })().catch(error => resolve({ success: false, error: error?.name || 'startup_failed' }))
+  })
 }
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function sleep(ms) {
