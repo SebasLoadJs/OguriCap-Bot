@@ -13,8 +13,8 @@ test('dynamic menus use real aliases, exclude disabled and group plugins by feat
     'owner.js': plugin({ command: 'secret', owner: true })
   }, { 'off.js': { disabled: true } })
   assert.equal(entries.downloads[0].usage, 'play <canción>')
-  assert.deepEqual(entries.downloads[0].aliases, ['yta'])
-  assert.equal(entries.stickers[0].name, 'sticker')
+  assert.deepEqual(entries.downloads.map(item => item.name), ['play', 'yta'])
+  assert.deepEqual(entries.stickers.map(item => item.name), ['s', 'sticker'])
   assert.equal(entries.utils, undefined)
   const home = renderDynamicHome({ categories: entries, definitions: menuCategories, prefix: '.', botname: 'OguriCap', sender: '1' })
   assert.match(home.text, /\.menu downloads/)
@@ -63,4 +63,14 @@ test('real menu handler uses live catalog rather than the static template', asyn
     assert.ok(!sent[1].interactiveButtons)
     assert.match(sent[1].text, /#menu downloads/)
   } finally { delete global.plugins }
+})
+
+test('plugins with multiple distinct commands never lose entries', () => {
+  const names = Array.from({ length: 25 }, (_, i) => 'item' + String(i).padStart(2, '0'))
+  const result = buildDynamicMenu({ 'tools-example.js': plugin({ command: names, help: names }) })
+  assert.deepEqual(result.utils.map(item => item.name), names)
+  const text = [1, 2, 3].map(page => renderDynamicCategory({
+    entries: result.utils, label: 'Tools', category: 'utils', prefix: '#', page
+  })).join('\n')
+  for (const name of names) assert.ok(text.includes('#' + name + '*'), name)
 })

@@ -1,6 +1,9 @@
 import fs from 'fs'
+import { createRequire } from 'node:module'
 import { buildDynamicMenu, renderDynamicHome, renderDynamicCategory } from '../lib/dynamic-menu.js'
 import { sendInteractiveList } from '../lib/oguri-interactive.js'
+
+const packageVersion = createRequire(import.meta.url)('../package.json').version
 
 export const bodyMenu = `> 𖧧 ¡Hola! *@$sender*, Soy *$namebot*, Aquí tienes la lista de comandos$cat
 
@@ -811,7 +814,7 @@ const handler = async (m, { conn, usedPrefix, args = [], command = 'menu' }) => 
   const replacements = {
     '$owner': owner,
     '$botType': botType,
-    '$version': firstFilled(botSettings?.version, botSettings?.vs, global?.vs, '^3.0 - Latest'),
+    '$version': firstFilled(botSettings?.version, botSettings?.vs, global?.vs, packageVersion),
     '$device': `node-${process.version} | ${process.platform}/${process.arch}`,
     '$tiempo': tiempo,
     '$tempo': tempo,
