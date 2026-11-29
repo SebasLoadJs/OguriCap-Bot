@@ -1,4 +1,6 @@
 import fs from 'fs'
+import { buildDynamicMenu, renderDynamicHome, renderDynamicCategory } from '../lib/dynamic-menu.js'
+import { sendInteractiveList } from '../lib/oguri-interactive.js'
 
 export const bodyMenu = `> 𖧧 ¡Hola! *@$sender*, Soy *$namebot*, Aquí tienes la lista de comandos$cat
 
@@ -822,6 +824,29 @@ const handler = async (m, { conn, usedPrefix, args = [], command = 'menu' }) => 
     '$prefixqr': `${prefix}qr`,
     '$prefixcode': `${prefix}code`,
     '$prefix': prefix,
+  }
+
+  // The live registry is authoritative. Keep the legacy path only for runtimes without a registry.
+  if (global.plugins && typeof global.plugins === 'object') {
+    const data = global.db?.data
+    const categories = buildDynamicMenu(global.plugins, {
+      ...data?.panel?.disabledPlugins, ...data?.disabledPlugins
+    })
+    const requested = safeString(args[0]).trim()
+    if (requested && safeString(command).toLowerCase() !== 'allmenu') {
+      const category = resolveMenuCategory(requested)
+      if (!category) return sendSingleMenu(m, conn, `✧ No encontré la categoría. Vuelve con *${prefix}menu*.`)
+      return sendSingleMenu(m, conn, renderDynamicCategory({
+        entries: categories[category], label: menuCategories[category].label,
+        category, prefix, page: Number(args[1] || 1)
+      }))
+    }
+    const { text, buttons } = renderDynamicHome({ categories, definitions: menuCategories, prefix, botname, sender, version: replacements.$version })
+    // Banner failure must not prevent opening the menu.
+    let banner
+    try { banner = resolveMenuBanner(conn) } catch {}
+    return sendInteractiveList(conn, m, { text, buttons, banner, mentions: m?.sender ? [m.sender] : [],
+      enabled: botSettings.interactiveMenus !== false && cfg.interactiveMenus !== false })
   }
 
   if (safeString(command).toLowerCase() === 'allmenu') {
