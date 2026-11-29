@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm install --legacy-peer-deps --allow-git=all --no-audit --no-fund
+      - run: npm ci --legacy-peer-deps --allow-git=all --no-audit --no-fund
       - name: Check tracked JavaScript syntax
         run: |
           git ls-files -z -- '*.js' '*.mjs' '*.cjs' ':!frontend-next/**' | xargs -0 -r -n 1 node --check
