@@ -87,7 +87,7 @@ export async function handleBroadcast({ req, res, url, panelDb }) {
     const body = await readJson(req)
     try {
       const { getIO } = await import('../socket-io.js')
-      getIO()?.emit('push:notification', body)
+      getIO()?.to('administrators').emit('push:notification', body)
     } catch {}
     return json(res, 200, { success: true })
   }
@@ -291,7 +291,7 @@ export async function handleBroadcast({ req, res, url, panelDb }) {
           } catch { failed++ }
         }
 
-        getIO()?.emit('email:maintenance:done', { type: 'notice', sent, failed, total: targets.length })
+        getIO()?.to('administrators').emit('email:maintenance:done', { type: 'notice', sent, failed, total: targets.length })
       } catch {}
     })
     return
@@ -342,7 +342,7 @@ export async function handleBroadcast({ req, res, url, panelDb }) {
           } catch { failed++ }
         }
 
-        getIO()?.emit('email:maintenance:done', { type: 'completed', sent, failed, total: targets.length })
+        getIO()?.to('administrators').emit('email:maintenance:done', { type: 'completed', sent, failed, total: targets.length })
       } catch {}
     })
     return

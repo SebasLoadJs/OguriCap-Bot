@@ -1,3 +1,5 @@
+import { authenticateSocket, isSocketAdmin, canReceiveSubbot, canReceiveNotification, publicBotStatus } from './socket-policy.js'
+import { connectionState } from '../lib/connection-health.js'
 import { Server } from 'socket.io'
 
 let io = null
@@ -131,6 +133,14 @@ export function initSocketIO(httpServer) {
     perMessageDeflate: false,
   })
   
+  io.use(async (socket,next) => {
+    try {
+      const principal = await authenticateSocket(socket.handshake.auth?.token)
+      if (!principal) return next(new Error('Unauthorized'))
+      socket.data.principal = principal
+      next()
+    } catch { next(new Error('Unauthorized')) }
+  })
   io.on('connection', async (socket) => {
     console.log(`[Socket.IO] Cliente conectado: ${socket.id}`)
     connectedClients.set(socket.id, {
@@ -138,56 +148,34 @@ export function initSocketIO(httpServer) {
       subscriptions: new Set(),
     })
 
-    // Autenticación del socket para prevenir filtraciones (ej. notificaciones push sin login)
-    const token = socket.handshake.auth?.token;
-    if (token) {
+    socket.join('authenticated')
+    if (isSocketAdmin(socket.data.principal)) socket.join('administrators')
+    // Revalidate active sessions and role changes; never keep an expired token connected.
+    const remaining = Math.max(0,socket.data.principal.exp*1000-Date.now())
+    const expiration = setTimeout(()=>socket.disconnect(true),Math.min(remaining,2147483647))
+    expiration.unref?.()
+    let checking=false
+    const revalidate=setInterval(async()=>{
+      if(checking)return
+      checking=true
       try {
-        const panelApiKey = String(process.env.PANEL_API_KEY || '').trim();
-        if (panelApiKey && token === panelApiKey) {
-          socket.join('authenticated');
-        } else {
-          const jwt = (await import('jsonwebtoken')).default;
-          const jwtSecret = String(process.env.JWT_SECRET || '').trim();
-          if (jwtSecret) {
-            jwt.verify(token, jwtSecret);
-            socket.join('authenticated');
-          }
-        }
-      } catch (err) {
-        // Token inválido, cliente no se une a la sala 'authenticated'
-      }
-    }
-
-    
-    // Enviar estado inicial del bot
-    emitBotStatus()
+        const current=await authenticateSocket(socket.handshake.auth?.token)
+        if(!current || current.username!==socket.data.principal.username || current.rol!==socket.data.principal.rol) socket.disconnect(true)
+      } catch {socket.disconnect(true)} finally {checking=false}
+    },30000)
+    revalidate.unref?.()
+    socket.once('disconnect',()=>{clearTimeout(expiration);clearInterval(revalidate)})
+    emitBotStatusTo(socket)
 
     // Iniciar monitor de recursos solo cuando haya clientes conectados (evita intervalos cuando el panel no se usa)
     if (io?.engine?.clientsCount === 1) {
       void startResourceMonitorIfNeeded()
     }
     
-    // Suscripción a canales específicos
-    socket.on('subscribe', (channels) => {
-      const client = connectedClients.get(socket.id)
-      if (client && Array.isArray(channels)) {
-        channels.forEach(channel => {
-          socket.join(channel)
-          client.subscriptions.add(channel)
-        })
-      }
-    })
-    
-    socket.on('unsubscribe', (channels) => {
-      const client = connectedClients.get(socket.id)
-      if (client && Array.isArray(channels)) {
-        channels.forEach(channel => {
-          socket.leave(channel)
-          client.subscriptions.delete(channel)
-        })
-      }
-    })
-    
+    // Room membership is assigned by the server, never by arbitrary client input.
+    socket.on('subscribe', () => {})
+    socket.on('unsubscribe', () => {})
+
     // Solicitar estado actual
     socket.on('request:botStatus', () => {
       emitBotStatusTo(socket)
@@ -198,7 +186,7 @@ export function initSocketIO(httpServer) {
     })
     
     socket.on('request:stats', () => {
-      emitStatsTo(socket)
+      if (isSocketAdmin(socket.data.principal)) emitStatsTo(socket)
     })
     
     socket.on('disconnect', (reason) => {
@@ -236,7 +224,7 @@ export function getIO() {
  */
 export function emit(event, data) {
   if (!io) return
-  io.emit(event, data)
+  io.to('administrators').emit(event, data)
 }
 
 /**
@@ -244,7 +232,7 @@ export function emit(event, data) {
  */
 export function emitToChannel(channel, event, data) {
   if (!io) return
-  io.to(channel).emit(event, data)
+  if (channel === 'administrators') io.to(channel).emit(event, data)
 }
 
 /**
@@ -276,7 +264,7 @@ export function emitBotStatus() {
     timestamp: new Date().toISOString(),
   }
   
-  io.emit(SOCKET_EVENTS.BOT_STATUS, status)
+  for (const socket of io.sockets.sockets.values()) socket.emit(SOCKET_EVENTS.BOT_STATUS,isSocketAdmin(socket.data.principal)?status:publicBotStatus(status))
 }
 
 function emitBotStatusTo(socket) {
@@ -288,7 +276,7 @@ function emitBotStatusTo(socket) {
   const pairingCode = global.panelPairingCode || null
   const pairingPhone = global.panelPairingPhone || null
   
-  socket.emit(SOCKET_EVENTS.BOT_STATUS, {
+  const status = {
     connected,
     isConnected: connected,
     connecting,
@@ -301,7 +289,8 @@ function emitBotStatusTo(socket) {
     uptime: formatUptime(process.uptime()),
     lastSeen: global.panelApiLastSeen || null,
     timestamp: new Date().toISOString(),
-  })
+  }
+  socket.emit(SOCKET_EVENTS.BOT_STATUS,isSocketAdmin(socket.data.principal)?status:publicBotStatus(status))
 }
 
 /**
@@ -310,7 +299,7 @@ function emitBotStatusTo(socket) {
 export function emitBotQR(qrData) {
   if (!io) return
   global.panelApiMainQr = qrData
-  io.emit(SOCKET_EVENTS.BOT_QR, { qr: qrData, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.BOT_QR, { qr: qrData, timestamp: new Date().toISOString() })
   emitBotStatus()
 }
 
@@ -320,7 +309,8 @@ export function emitBotQR(qrData) {
 export function emitBotConnected(phone) {
   if (!io) return
   global.panelApiMainQr = null
-  io.emit(SOCKET_EVENTS.BOT_CONNECTED, { phone, timestamp: new Date().toISOString() })
+  global.panelPairingCode = null
+  io.to('administrators').emit(SOCKET_EVENTS.BOT_CONNECTED, { phone, timestamp: new Date().toISOString() })
   emitBotStatus()
 }
 
@@ -329,7 +319,7 @@ export function emitBotConnected(phone) {
  */
 export function emitBotDisconnected(reason) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.BOT_DISCONNECTED, { reason, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.BOT_DISCONNECTED, { reason, timestamp: new Date().toISOString() })
   emitBotStatus()
 }
 
@@ -340,7 +330,7 @@ export function emitBotPairingCode(pairingCode, phoneNumber) {
   if (!io) return
   global.panelPairingCode = pairingCode || null
   global.panelPairingPhone = phoneNumber || global.panelPairingPhone || null
-  io.emit(SOCKET_EVENTS.BOT_PAIRING_CODE, {
+  io.to('administrators').emit(SOCKET_EVENTS.BOT_PAIRING_CODE, {
     pairingCode: pairingCode || null,
     phoneNumber: phoneNumber || null,
     displayCode: pairingCode || null,
@@ -352,9 +342,20 @@ export function emitBotPairingCode(pairingCode, phoneNumber) {
 /**
  * Emite cuando se crea un subbot
  */
+function subbotRecord(code) {
+  const data=global.db?.data || {}
+  const records={...(data.panel?.subbots || {}),...(data.subbots || {})}
+  return records[code] || Object.values(records).find(r=>[r?.code,r?.codigo,r?.session_dir,r?.alias_dir,r?.numero].some(v=>v!=null && String(v)===String(code)))
+}
+function emitScopedSubbot(event,payload,record) {
+  for(const socket of io.sockets.sockets.values()) {
+    if(canReceiveSubbot(socket.data.principal,record)) socket.emit(event,payload)
+  }
+}
+
 export function emitSubbotCreated(subbot) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_CREATED, { subbot, timestamp: new Date().toISOString() })
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_CREATED, { subbot, timestamp: new Date().toISOString() },subbot)
 }
 
 /**
@@ -362,11 +363,11 @@ export function emitSubbotCreated(subbot) {
  */
 export function emitSubbotQR(subbotCode, qrData) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_QR, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_QR, { 
     subbotCode, 
     qr: qrData, 
     timestamp: new Date().toISOString() 
-  })
+  },subbotRecord(subbotCode))
 }
 
 /**
@@ -374,13 +375,13 @@ export function emitSubbotQR(subbotCode, qrData) {
  */
 export function emitSubbotPairingCode(subbotCode, pairingCode, phoneNumber) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_PAIRING_CODE, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_PAIRING_CODE, { 
     subbotCode, 
     pairingCode,
     phoneNumber,
     displayCode: pairingCode,
     timestamp: new Date().toISOString() 
-  })
+  },subbotRecord(subbotCode))
 }
 
 /**
@@ -388,11 +389,11 @@ export function emitSubbotPairingCode(subbotCode, pairingCode, phoneNumber) {
  */
 export function emitSubbotConnected(subbotCode, phone) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_CONNECTED, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_CONNECTED, { 
     subbotCode, 
     phone, 
     timestamp: new Date().toISOString() 
-  })
+  },subbotRecord(subbotCode))
 }
 
 /**
@@ -400,11 +401,11 @@ export function emitSubbotConnected(subbotCode, phone) {
  */
 export function emitSubbotDisconnected(subbotCode, reason) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_DISCONNECTED, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_DISCONNECTED, { 
     subbotCode, 
     reason, 
     timestamp: new Date().toISOString() 
-  })
+  },subbotRecord(subbotCode))
 }
 
 /**
@@ -412,10 +413,10 @@ export function emitSubbotDisconnected(subbotCode, reason) {
  */
 export function emitSubbotDeleted(subbotCode) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_DELETED, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_DELETED, { 
     subbotCode, 
     timestamp: new Date().toISOString() 
-  })
+  },subbotRecord(subbotCode))
 }
 
 /**
@@ -423,31 +424,21 @@ export function emitSubbotDeleted(subbotCode) {
  */
 export function emitSubbotUpdated(subbot) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.SUBBOT_UPDATED, { 
+  emitScopedSubbot(SOCKET_EVENTS.SUBBOT_UPDATED, { 
     subbot, 
     timestamp: new Date().toISOString() 
-  })
+  },subbot)
 }
 
 /**
  * Emite estado de todos los subbots
  */
-function isConnOnline(conn) {
-  if (!conn) return false
-  if (conn.user) return true
-  const readyState =
-    conn?.ws?.socket?.readyState ??
-    conn?.ws?.readyState ??
-    conn?.ws?.ws?.readyState ??
-    null
-  if (typeof readyState === 'number') return readyState === 1
-  return Boolean(conn.isInit)
-}
+function isConnOnline(conn) { return connectionState(conn) === 'connected' }
 
 function buildSubbotStatusList() {
   const conns = Array.isArray(global.conns) ? global.conns : []
   const db = global.db?.data || {}
-  const records = db.subbots && typeof db.subbots === 'object' ? db.subbots : {}
+  const records = {...(db.panel?.subbots || {}),...(db.subbots || {})}
 
   // Build a map: any identifier a conn can have → { online, phone }
   const onlineMap = new Map()
@@ -522,14 +513,12 @@ function buildSubbotStatusList() {
 export function emitSubbotStatus(subbots) {
   if (!io) return
   const list = Array.isArray(subbots) ? subbots : buildSubbotStatusList()
-  io.emit(SOCKET_EVENTS.SUBBOT_STATUS, { 
-    subbots: list, 
-    timestamp: new Date().toISOString() 
-  })
+  for(const socket of io.sockets.sockets.values()) emitSubbotStatusTo(socket,list)
 }
 
-function emitSubbotStatusTo(socket) {
-  socket.emit(SOCKET_EVENTS.SUBBOT_STATUS, { subbots: buildSubbotStatusList(), timestamp: new Date().toISOString() })
+function emitSubbotStatusTo(socket,list=buildSubbotStatusList()) {
+  const subbots=list.filter(record=>canReceiveSubbot(socket.data.principal,subbotRecord(record.subbotCode) || record))
+  socket.emit(SOCKET_EVENTS.SUBBOT_STATUS, { subbots, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -538,8 +527,8 @@ function emitSubbotStatusTo(socket) {
 export function emitStatsUpdate(stats) {
   if (!io) return
   const payload = { ...(stats && typeof stats === 'object' ? stats : {}), timestamp: new Date().toISOString() }
-  io.emit(SOCKET_EVENTS.STATS_UPDATE, payload)
-  io.emit('stats:updated', payload)
+  io.to('administrators').emit(SOCKET_EVENTS.STATS_UPDATE, payload)
+  io.to('administrators').emit('stats:updated', payload)
 }
 
 function safeNumber(value, fallback = 0) {
@@ -752,7 +741,7 @@ export function emitSystemStats() {
     timestamp: new Date().toISOString(),
   }
   
-  io.emit(SOCKET_EVENTS.SYSTEM_STATS, stats)
+  io.to('administrators').emit(SOCKET_EVENTS.SYSTEM_STATS, stats)
 }
 
 /**
@@ -760,7 +749,7 @@ export function emitSystemStats() {
  */
 export function emitAporteCreated(aporte) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.APORTE_CREATED, { aporte, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.APORTE_CREATED, { aporte, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -768,7 +757,7 @@ export function emitAporteCreated(aporte) {
  */
 export function emitAporteUpdated(aporte) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.APORTE_UPDATED, { aporte, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.APORTE_UPDATED, { aporte, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -776,7 +765,7 @@ export function emitAporteUpdated(aporte) {
  */
 export function emitAporteDeleted(aporteId) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.APORTE_DELETED, { aporteId, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.APORTE_DELETED, { aporteId, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -784,7 +773,7 @@ export function emitAporteDeleted(aporteId) {
  */
 export function emitPedidoCreated(pedido) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.PEDIDO_CREATED, { pedido, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.PEDIDO_CREATED, { pedido, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -792,7 +781,7 @@ export function emitPedidoCreated(pedido) {
  */
 export function emitPedidoUpdated(pedido) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.PEDIDO_UPDATED, { pedido, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.PEDIDO_UPDATED, { pedido, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -800,7 +789,7 @@ export function emitPedidoUpdated(pedido) {
  */
 export function emitPedidoDeleted(pedidoId) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.PEDIDO_DELETED, { pedidoId, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.PEDIDO_DELETED, { pedidoId, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -808,7 +797,7 @@ export function emitPedidoDeleted(pedidoId) {
  */
 export function emitGrupoUpdated(grupo) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.GRUPO_UPDATED, { grupo, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.GRUPO_UPDATED, { grupo, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -816,7 +805,7 @@ export function emitGrupoUpdated(grupo) {
  */
 export function emitGruposSynced(grupos) {
   if (!io) return
-  io.emit(SOCKET_EVENTS.GRUPO_SYNCED, { grupos, timestamp: new Date().toISOString() })
+  io.to('administrators').emit(SOCKET_EVENTS.GRUPO_SYNCED, { grupos, timestamp: new Date().toISOString() })
 }
 
 /**
@@ -852,7 +841,7 @@ export function emitNotification(notification) {
   const updated_at = String(raw.updated_at ?? created_at)
   const timestamp = String(raw.timestamp ?? nowIso)
 
-  io.to('authenticated').emit(SOCKET_EVENTS.NOTIFICATION, {
+  const payload = {
     ...raw,
     id,
     titulo,
@@ -867,7 +856,8 @@ export function emitNotification(notification) {
     created_at,
     updated_at,
     timestamp,
-  })
+  }
+  for(const socket of io.sockets.sockets.values()) if(canReceiveNotification(socket.data.principal,payload)) socket.emit(SOCKET_EVENTS.NOTIFICATION,payload)
 }
 
 /**
@@ -876,7 +866,7 @@ export function emitNotification(notification) {
 export function emitLogEntry(log) {
   if (!io) return
   const ts = log?.timestamp || log?.fecha || new Date().toISOString()
-  io.to('authenticated').emit(SOCKET_EVENTS.LOG_ENTRY, { ...log, timestamp: ts })
+  io.to('administrators').emit(SOCKET_EVENTS.LOG_ENTRY, { ...log, timestamp: ts })
 }
 
 /**
@@ -885,7 +875,7 @@ export function emitLogEntry(log) {
 export function emitTerminalLine(payload) {
   if (!io) return
   const ts = payload?.timestamp || new Date().toISOString()
-  io.to('authenticated').emit(SOCKET_EVENTS.TERMINAL_LINE, { ...payload, timestamp: ts })
+  io.to('administrators').emit(SOCKET_EVENTS.TERMINAL_LINE, { ...payload, timestamp: ts })
 }
 
 /**
@@ -924,11 +914,11 @@ export async function connectEventBusToSocket() {
     
     // Escuchar eventos de sincronización de grupos
     eventBus.on(EVENTS.GROUP_SYNC_START, () => {
-      emit(SOCKET_EVENTS.GRUPOS_SYNCED, { status: 'started', timestamp: Date.now() })
+      emit(SOCKET_EVENTS.GRUPO_SYNCED, { status: 'started', timestamp: Date.now() })
     })
     
     eventBus.on(EVENTS.GROUP_SYNC_COMPLETE, (data) => {
-      emit(SOCKET_EVENTS.GRUPOS_SYNCED, { 
+      emit(SOCKET_EVENTS.GRUPO_SYNCED, { 
         status: 'completed', 
         synced: data.synced, 
         filtered: data.filtered, 
@@ -938,7 +928,7 @@ export async function connectEventBusToSocket() {
     })
     
     eventBus.on(EVENTS.GROUP_SYNC_ERROR, (data) => {
-      emit(SOCKET_EVENTS.GRUPOS_SYNCED, { 
+      emit(SOCKET_EVENTS.GRUPO_SYNCED, { 
         status: 'error', 
         error: data.error,
         timestamp: Date.now() 
@@ -977,7 +967,7 @@ export async function connectEventBusToSocket() {
     
     // Escuchar eventos de notificaciones
     eventBus.on(EVENTS.NOTIFICATION_CREATED, (notification) => {
-      emit(SOCKET_EVENTS.NOTIFICATION, notification)
+      emitNotification(notification)
     })
     
     console.log('[Socket.IO] Event Bus conectado exitosamente')

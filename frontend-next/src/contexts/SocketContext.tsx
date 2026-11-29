@@ -109,6 +109,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   }, []);
 
   useEffect(() => {
+    if (!token) {
+      setSocket(null);
+      setIsConnected(false);
+      updateBotStatus(null);
+      setLastSubbotEvent(null);
+      return;
+    }
     const envUrl = (process.env.NEXT_PUBLIC_API_URL || '').trim();
     let serverUrl = '';
     
@@ -207,6 +214,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       newSocket.disconnect();
+      updateBotStatus(null);
+      setLastSubbotEvent(null);
     };
   }, [token, updateBotStatus]);
 

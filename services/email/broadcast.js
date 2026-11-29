@@ -117,7 +117,7 @@ export async function sendPushBroadcast({ title, body, data = {}, recipients = [
     const { getIO } = await import('../socket-io.js')
     const io = getIO()
     if (io) {
-      io.emit('push:broadcast', { id: broadcastId, title, body, data, tag, timestamp: Date.now() })
+      io.to('administrators').emit('push:broadcast', { id: broadcastId, title, body, data, tag, timestamp: Date.now() })
     }
   } catch {}
 
