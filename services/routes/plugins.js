@@ -1,8 +1,8 @@
-import { resolvePluginKey, pluginState, setPluginState } from '../../src/core/commands/plugin-policy.js'
+import { resolvePluginKey, pluginState, persistPluginState } from '../../src/core/commands/plugin-policy.js'
 /**
  * api/routes/plugins.js — GET /api/plugins  |  PATCH /api/plugins/:name
  */
-import { json, getJwtAuth } from '../middleware/core.js'
+import { json, getJwtAuth, readBodyBuffer } from '../middleware/core.js'
 
 function isAdmin(user) {
   return ['owner', 'admin', 'administrador'].includes(String(user?.rol || '').toLowerCase())
@@ -40,21 +40,17 @@ export async function handlePlugins({ req, res, url }) {
 
     let body = {}
     try {
-      const raw = await new Promise((resolve, reject) => {
-        let data = ''
-        req.on('data', c => data += c)
-        req.on('end', () => resolve(data))
-        req.on('error', reject)
-      })
-      body = JSON.parse(raw || '{}')
-    } catch { return json(res, 400, { error: 'JSON inválido' }) }
+      const raw=await readBodyBuffer(req,{limitBytes:8192})
+      body=JSON.parse(raw.toString('utf8')||'{}')
+      if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid JSON')
+    } catch(error) { return json(res,error?.code==='LIMIT_BODY'?413:400,{error:error?.code==='LIMIT_BODY'?'Solicitud demasiado grande':'JSON inválido'}) }
 
     const { disabled, message } = body
     if (typeof disabled !== 'boolean') return json(res, 400, { error: 'Campo "disabled" requerido (boolean)' })
 
     if (!global.db?.data) return json(res, 503, { error: 'DB no disponible' })
-    const state=setPluginState(global.db.data,global.plugins,key,disabled,message,auth.user.username||'panel')
-    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return json(res,503,{error:'No se pudo guardar el cambio'})}
+    let state
+    try{state=await persistPluginState(global.db,()=>global.plugins,key,disabled,message,auth.user.username||'panel')}catch{return json(res,503,{error:'No se pudo guardar el cambio'})}
     return json(res,200,{name:key,...state})
   }
 

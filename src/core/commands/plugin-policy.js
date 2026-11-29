@@ -20,3 +20,33 @@ export function setPluginState(data,plugins,name,disabled,message=null,by='owner
  try{plugins[name].disabled=disabled}catch{}
  return pluginState(data,name,plugins[name])
 }
+
+// Serialize administrative changes across both entry points. Restore the previous
+// in-memory policy on failure; the database itself must provide atomic writes.
+const writes=new WeakMap()
+export function persistPluginState(db,getPlugins,name,disabled,message=null,by='owner'){
+ if(!db||typeof db.write!=='function')return Promise.reject(Error('Database unavailable'))
+ const previous=writes.get(db)||Promise.resolve()
+ const task=previous.catch(()=>{}).then(async()=>{
+  const data=db.data,plugins=getPlugins()
+  if(!data||!Object.hasOwn(plugins||{},name))throw Error('Plugin unavailable')
+  const root=data.disabledPlugins,legacy=data.panel?.disabledPlugins
+  const oldRoot=root?.[name],oldLegacy=legacy?.[name]
+  const hadRoot=Object.hasOwn(root||{},name),hadLegacy=Object.hasOwn(legacy||{},name)
+  const plugin=plugins[name],hadFlag=Object.hasOwn(plugin,'disabled'),oldFlag=plugin.disabled
+  const state=setPluginState(data,plugins,name,disabled,message,by)
+  try{
+   if(await db.write()===false)throw Error('Write failed')
+   return state
+  }catch(error){
+   if(hadRoot)data.disabledPlugins[name]=oldRoot
+   else delete data.disabledPlugins[name]
+   if(hadLegacy&&data.panel?.disabledPlugins)data.panel.disabledPlugins[name]=oldLegacy
+   const current=getPlugins()?.[name]
+   if(current){try{if(hadFlag)current.disabled=oldFlag;else delete current.disabled}catch{}}
+   throw error
+  }
+ })
+ writes.set(db,task)
+ return task.finally(()=>{if(writes.get(db)===task)writes.delete(db)})
+}

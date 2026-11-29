@@ -1,4 +1,4 @@
-import { resolvePluginKey, pluginState, setPluginState } from '../src/core/commands/plugin-policy.js'
+import { resolvePluginKey, pluginState, persistPluginState } from '../src/core/commands/plugin-policy.js'
 /**
  * owner-plugins.js — Gestión de plugins desde WhatsApp (solo owner)
  * Comandos: #plugin list | #plugin off <nombre> [mensaje] | #plugin on <nombre>
@@ -35,8 +35,7 @@ const handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
     if (!key) return m.reply(`ꕥ Plugin *${name}* no encontrado.`)
 
     const msg = args.slice(2).join(' ').trim() || null
-    setPluginState(global.db.data,global.plugins,key,true,msg)
-    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
+    try{await persistPluginState(global.db,()=>global.plugins,key,true,msg)}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
 
     return m.reply(`❌ Plugin *${key.replace('.js','')}* desactivado.${msg ? `\n> Mensaje: _${msg}_` : ''}`)
   }
@@ -49,8 +48,7 @@ const handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
     const key = resolvePluginKey(global.plugins,name)
     if (!key) return m.reply(`ꕥ Plugin *${name}* no encontrado.`)
 
-    setPluginState(global.db.data,global.plugins,key,false)
-    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
+    try{await persistPluginState(global.db,()=>global.plugins,key,false)}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
 
     return m.reply(`✅ Plugin *${key.replace('.js','')}* activado.`)
   }
