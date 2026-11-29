@@ -1,0 +1,9 @@
+# Personal Sticker Library
+
+Available commands: guardasticker (reply to a sticker; optional name | collection), misstickers [collection], enviarsticker <id>, borrarsticker <id>, crearcoleccion <name>, colecciones.
+
+The owner is derived from authenticated WhatsApp message metadata (bot account + sender), not command text. Existing group and private-chat policy remains in effect. Explicit send/list commands respond in the requesting chat, so group participants can see those responses.
+
+Each owner can store 20 stickers, 5 collections and 6 MiB of sticker binary data. The server cap is 256 MiB of JSON files and 512 owner files. Files use atomic rename and process-local serialized writes. Docker's existing storage bind mount persists them. Back up storage separately from PostgreSQL. This is single-process storage; do not share the directory between independent writers. LID and phone JID identities are distinct until a trusted mapping is available.
+
+Collections are internal OguriCap organization, not native WhatsApp sticker-pack delivery. Native pack transport, collection deletion/rename and premium quotas are not implemented.
