@@ -1,3 +1,4 @@
+import { markSubbotStartFailed } from '../../lib/subbot-lifecycle.js'
 /**
  * api/routes/subbots.js — /api/subbots/* + /api/subbot/*
  * Lógica completa migrada desde lib/panel-api.js
@@ -147,7 +148,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
       id, code, codigo: code, tipo: 'qr', usuario, owner: usuario,
       created_by: safeString(auth.user.username), created_by_role: safeString(auth.user.rol),
       created_from: 'panel', fecha_creacion: new Date().toISOString(),
-      session_dir: code, estado: 'activo',
+      session_dir: code, estado: 'pendiente',
     }
     panelDb.subbots[code] = record
 
@@ -188,21 +189,18 @@ export async function handleSubbots({ req, res, url, panelDb }) {
         },
       }).then(qrData => {
         if (!qrData?.success && qrData?.error !== 'timeout') {
-          delete panelDb.subbots[code]
-          try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+          markSubbotStartFailed(record, qrData?.error)
         } else if (qrData?.qr) {
           record.qr_data = qrData.qr
           emitSubbotQR(code, qrData.qr)
         }
       }).catch(() => {
-        delete panelDb.subbots[code]
-        try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+        markSubbotStartFailed(record, 'startup_failed')
       })
 
       return
     } catch (err) {
-      delete panelDb.subbots[code]
-      try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+      markSubbotStartFailed(record, 'startup_failed')
       return json(res, 500, { error: err?.message || 'Error interno' })
     }
   }
@@ -227,7 +225,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
       const st = fs.lstatSync(sessionPath)
       if (st.isSymbolicLink() && !fs.existsSync(sessionPath)) {
         fs.rmSync(sessionPath, { recursive: false, force: true })
-      } else if (!st.isSymbolicLink()) {
+      } else {
         return json(res, 409, { error: 'Ya existe una sesión con ese numero' })
       }
     } catch {}
@@ -239,7 +237,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
       id, code: numero, codigo: numero, tipo: 'code', usuario, owner: usuario,
       created_by: safeString(auth.user.username), created_by_role: safeString(auth.user.rol),
       created_from: 'panel', numero, fecha_creacion: new Date().toISOString(),
-      session_dir: numero, estado: 'activo',
+      session_dir: numero, estado: 'pendiente',
     }
     panelDb.subbots[numero] = record
 
@@ -279,21 +277,18 @@ export async function handleSubbots({ req, res, url, panelDb }) {
         },
       }).then(result => {
         if (!result?.success && result?.error !== 'timeout') {
-          delete panelDb.subbots[numero]
-          try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+          markSubbotStartFailed(record, result?.error)
         } else if (result?.pairingCode) {
           record.pairingCode = result.pairingCode
           emitSubbotPairingCode(numero, result.pairingCode, numero)
         }
       }).catch(() => {
-        delete panelDb.subbots[numero]
-        try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+        markSubbotStartFailed(record, 'startup_failed')
       })
 
       return
     } catch (err) {
-      delete panelDb.subbots[numero]
-      try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch {}
+      markSubbotStartFailed(record, 'startup_failed')
       return json(res, 500, { error: err?.message || 'Error interno' })
     }
   }

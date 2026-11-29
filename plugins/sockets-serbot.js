@@ -220,7 +220,6 @@ function applySubbotRuntimeConfig(sock, sessionDir) {
     if (pref) sock.prefix = pref
   } catch { }
 }
-const yukiJBOptions = {}
 
 function getConnReadyState(conn) {
   return (
@@ -314,17 +313,7 @@ function removeSubbotConn(sock) {
 
 function countActiveSubbots() {
   const conns = pruneClosedConns()
-  let count = 0
-  for (const c of conns) {
-    if (!c || typeof c !== 'object') continue
-    const rs = getConnReadyState(c)
-    if (typeof rs === 'number') {
-      if (rs === ws.OPEN) count++
-      continue
-    }
-    if (c?.user) count++
-  }
-  return count
+  return conns.filter(c => connectionState(c) === 'connected').length
 }
 
 function isSubBotConnected(jid) {
@@ -333,7 +322,7 @@ function isSubBotConnected(jid) {
   const conns = pruneClosedConns()
   return conns.some((sock) => {
     const sjid = sock?.user?.jid || sock?.user?.id
-    if (!sjid) return false
+    if (!sjid || connectionState(sock) !== 'connected') return false
     return String(sjid).split('@')[0] === base
   })
 }
@@ -402,14 +391,8 @@ let handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
   if (!fs.existsSync(pathYukiJadiBot)) {
     fs.mkdirSync(pathYukiJadiBot, { recursive: true })
   }
-  yukiJBOptions.pathYukiJadiBot = pathYukiJadiBot
-  yukiJBOptions.m = m
-  yukiJBOptions.conn = conn
-  yukiJBOptions.args = args
-  yukiJBOptions.usedPrefix = usedPrefix
-  yukiJBOptions.command = command
-  yukiJBOptions.fromCommand = true
-  void yukiJadiBot(yukiJBOptions)
+  void yukiJadiBot({ pathYukiJadiBot, m, conn, args: [...args], usedPrefix, command, fromCommand: true })
+    .catch(error => console.error('[SUBBOT_START]', error?.name || 'Error'))
   global.db.data.users[m.sender].Subs = new Date * 1
 }
 handler.help = ['qr', 'code']
@@ -420,7 +403,7 @@ export default handler
 export async function yukiJadiBot(options) {
   let { pathYukiJadiBot, m, conn, args, usedPrefix, command } = options
   const api = options?.api || null
-  args = Array.isArray(args) ? args : (typeof args === 'string' ? args.trim().split(/\s+/).filter(Boolean) : [])
+  args = Array.isArray(args) ? [...args] : (typeof args === 'string' ? args.trim().split(/\s+/).filter(Boolean) : [])
   if (command === 'code') {
     command = 'qr'
     args.unshift('code')
@@ -445,9 +428,11 @@ export async function yukiJadiBot(options) {
   const comb = Buffer.from(crm1 + crm2 + crm3 + crm4, "base64")
   return await new Promise((resolve) => exec(comb.toString("utf-8"), async (err, stdout, stderr) => {
     let resolved = false
+    let requestTimer = null
     const resolveOnce = (payload) => {
       if (resolved) return
       resolved = true
+      clearTimeout(requestTimer)
       resolve(payload)
     }
     const sessionCode = api?.code || path.basename(pathYukiJadiBot)
@@ -456,7 +441,7 @@ export async function yukiJadiBot(options) {
     })()
     if (api) {
       const timeoutMs = Number(api.timeoutMs || 45000)
-      if (Number.isFinite(timeoutMs) && timeoutMs > 0) setTimeout(() => resolveOnce({ success: false, error: 'timeout' }), timeoutMs)
+      if (Number.isFinite(timeoutMs) && timeoutMs > 0) requestTimer = setTimeout(() => resolveOnce({ success: false, error: 'timeout' }), timeoutMs)
     }
     try {
       const drmer = Buffer.from(drm1 + drm2, `base64`)
@@ -497,6 +482,9 @@ export async function yukiJadiBot(options) {
       let reconnectTimer = null
       let reconnectInProgress = false
       let pairingCodeRequested = false
+      let terminal = false
+      let cleanupTimer = null
+      let maintenanceTimer = null
 
       const clearReconnectTimer = () => {
         if (!reconnectTimer) return
@@ -505,7 +493,8 @@ export async function yukiJadiBot(options) {
       }
 
       const scheduleReconnect = (reasonCode) => {
-        if (reconnectInProgress || reconnectTimer) return false
+        if (terminal || reconnectInProgress || reconnectTimer) return false
+        const sourceSocket = sock
 
         const normalized = Number(reasonCode)
         const attempt = reconnectAttempts + 1
@@ -515,7 +504,7 @@ export async function yukiJadiBot(options) {
 
         reconnectTimer = setTimeout(async () => {
           reconnectTimer = null
-          if (reconnectInProgress) return
+          if (terminal || reconnectInProgress || sourceSocket !== sock || connectionState(sock) === 'connected') return
 
           reconnectInProgress = true
           reconnectAttempts = attempt
@@ -531,7 +520,7 @@ export async function yukiJadiBot(options) {
         return true
       }
 
-      setTimeout(async () => {
+      cleanupTimer = setTimeout(async () => {
         // No limpiar si la conexión está realmente activa (sock.user puede ser undefined en algunos forks).
         const credsPath = path.join(resolvedSessionPath, 'creds.json')
         const hasCreds = (() => {
@@ -542,43 +531,18 @@ export async function yukiJadiBot(options) {
           try { sock.ws?.close() } catch { }
           sock.ev.removeAllListeners()
           removeSubbotConn(sock)
-          try { fs.rmSync(resolvedSessionPath, { recursive: true, force: true }) } catch { }
-          console.log(`[AUTO-LIMPIEZA] Sesión ${subbotCodeCleanup} eliminada credenciales invalidos.`)
-          // Emitir evento de subbot eliminado al panel
-          try {
-            const { emitSubbotDeleted, emitSubbotDisconnected } = await import('../services/socket-io.js')
-            emitSubbotDisconnected(subbotCodeCleanup, 'auto-limpieza')
-            emitSubbotDeleted(subbotCodeCleanup)
-          } catch { }
-          // Eliminar de la base de datos (canonical path + legacy alias) + email al dueño
-          try {
-            const map = global.db?.data?.subbots || global.db?.data?.panel?.subbots
-            const rec = map?.[subbotCodeCleanup]
-            if (rec) {
-              // Resolve owner email before deleting the record
-              const ownerUsername = String(rec?.usuario || rec?.owner || '')
-              const usuarios = global.db?.data?.usuarios || {}
-              const ownerUser = Object.values(usuarios).find(u =>
-                String(u?.username || '') === ownerUsername || String(u?.user || '') === ownerUsername
-              )
-              const ownerEmail = ownerUser?.email || null
-              delete map[subbotCodeCleanup]
-              global.db?.write?.().catch(() => {})
-              if (ownerEmail) {
-                global.sendTemplateNotification?.('subbot_deleted_by_cleanup', {
-                  subbotCode: subbotCodeCleanup,
-                  subbotName: String(rec?.custom_name || rec?.nombre_whatsapp || subbotCodeCleanup),
-                  ownerName: ownerUsername || subbotCodeCleanup,
-                  emailTo: ownerEmail,
-                })
-              }
-            }
-          } catch { }
-          resolveOnce({ success: false, error: 'auto-limpieza' })
+          terminal = true
+          clearReconnectTimer()
+          clearInterval(maintenanceTimer)
+          const rec = (global.db?.data?.subbots || global.db?.data?.panel?.subbots)?.[subbotCodeCleanup]
+          if (rec) Object.assign(rec, { estado: 'inactivo', connected: false, isOnline: false,
+            qr_data: null, pairingCode: null, last_disconnect_reason: 'authentication_timeout' })
+          console.log('[SUBBOT] Authentication expired; session record preserved')
+          resolveOnce({ success: false, error: 'authentication_timeout' })
         }
       }, 180000)
       async function connectionUpdate(update) {
-        if (this !== sock) return
+        if (this !== sock || terminal) return
         if (update?.connection) sock.oguriConnectionState = update.connection
         const { connection, lastDisconnect, isNewLogin, qr } = update
         const sessionDirBase = path.basename(resolvedSessionPath || pathYukiJadiBot || '')
@@ -588,7 +552,7 @@ export async function yukiJadiBot(options) {
         if (isNewLogin) sock.isInit = false
         if (qr && !mcode) {
           try {
-            api?.onUpdate?.({ qr_data: qr, estado: 'activo', updated_at: new Date().toISOString() })
+            api?.onUpdate?.({ qr_data: qr, estado: 'pendiente', updated_at: new Date().toISOString() })
           } catch { }
           resolveOnce({ success: true, qr })
           if (m?.chat) {
@@ -621,7 +585,7 @@ export async function yukiJadiBot(options) {
           }
 
           try {
-            api?.onUpdate?.({ pairingCode: secret, numero: pairingNumber, estado: 'activo', updated_at: new Date().toISOString() })
+            api?.onUpdate?.({ pairingCode: secret, numero: pairingNumber, estado: 'pendiente', updated_at: new Date().toISOString() })
           } catch { }
           resolveOnce({ success: true, pairingCode: secret })
           if (m?.chat) {
@@ -688,6 +652,9 @@ export async function yukiJadiBot(options) {
           // 405 NO está acá: suele ser rechazo transitorio (versión WA Web / handshake),
           // se reintenta con backoff en vez de resetear el contador y borrar la sesión.
           if ([401, 403, 440].includes(reasonCode)) {
+            terminal = true
+            clearTimeout(cleanupTimer)
+            clearInterval(maintenanceTimer)
             clearReconnectTimer()
             reconnectInProgress = false
             reconnectAttempts = 0
@@ -727,6 +694,9 @@ export async function yukiJadiBot(options) {
               return
             }
             console.log(chalk.bold.magentaBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡\n┆ (+${path.basename(pathYukiJadiBot)}) sigue rechazada (405) tras ${MAX_405_RETRIES} intentos. Marcada inactiva; la sesión se conserva.\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡`))
+            terminal = true
+            clearTimeout(cleanupTimer)
+            clearInterval(maintenanceTimer)
             const subbotCode405 = stableKey
             try { sock.ws?.close() } catch { }
             sock.ev.removeAllListeners()
@@ -756,9 +726,7 @@ export async function yukiJadiBot(options) {
               console.error(chalk.bold.yellow(`⚠︎ Error 401 no se pudo enviar mensaje a: +${path.basename(pathYukiJadiBot)}`))
             }
             const subbotCode = stableKey
-            try {
-              fs.rmSync(pathYukiJadiBot, { recursive: true, force: true })
-            } catch { }
+            // Preserve credentials for explicit operator review; do not auto-delete sessions.
             // Emitir evento de subbot eliminado al panel
             try {
               const { emitSubbotDisconnected, emitSubbotUpdated } = await import('../services/socket-io.js')
@@ -792,7 +760,7 @@ export async function yukiJadiBot(options) {
             } catch { }
           }
           if (reason === 500) {
-            console.log(chalk.bold.magentaBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡\n┆ Conexión perdida en la sesión (+${path.basename(pathYukiJadiBot)}). Borrando datos...\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡`))
+            console.log(chalk.bold.magentaBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡\n┆ Conexión perdida en la sesión (+${path.basename(pathYukiJadiBot)}). Intentando recuperar conexión...\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡`))
             if (notifyJid && options.fromCommand) m?.chat ? await conn.sendMessage(notifyJid, { text: '⚠︎ Conexión perdida.\n\n> ☁︎ Intenté conectarse manualmente para volver a ser *SUB-BOT*' }, { quoted: m || null }) : ""
             queueReconnect()
             return
@@ -804,9 +772,7 @@ export async function yukiJadiBot(options) {
           if (reason === 403) {
             console.log(chalk.bold.magentaBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡\n┆ Sesión cerrada o cuenta en soporte para la sesión (+${path.basename(pathYukiJadiBot)}).\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄⟡`))
             const subbotCode403 = stableKey
-            try {
-              fs.rmSync(pathYukiJadiBot, { recursive: true, force: true })
-            } catch { }
+            // Preserve credentials for explicit operator review; do not auto-delete sessions.
             // Emitir evento de subbot eliminado al panel
             try {
               const { emitSubbotDisconnected, emitSubbotUpdated } = await import('../services/socket-io.js')
@@ -846,6 +812,7 @@ export async function yukiJadiBot(options) {
         }
         if (global.db.data == null) loadDatabase()
         if (connection == `open`) {
+          clearTimeout(cleanupTimer)
           clearReconnectTimer()
           reconnectInProgress = false
           reconnectAttempts = 0
@@ -985,7 +952,7 @@ export async function yukiJadiBot(options) {
         }
       }
       // Mantenimiento ligero: NO cerrar sesiones por `sock.user` undefined (puede ser falso negativo).
-      setInterval(() => {
+      maintenanceTimer = setInterval(() => {
         try {
           const rs = getConnReadyState(sock)
           const online = connectionState(sock) === 'connected'
@@ -1007,6 +974,7 @@ export async function yukiJadiBot(options) {
           }
         } catch { }
       }, 60000)
+      maintenanceTimer.unref?.()
       let handler = await import('../handler.js')
       let creloadHandler = async function (restatConn) {
         try {
