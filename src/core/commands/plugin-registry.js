@@ -10,7 +10,7 @@ export function createPluginRegistry({directory,getPlugins,publish,onError=()=>{
   if(plugin==null)delete next[name];else next[name]=plugin
   publish(Object.fromEntries(Object.entries(next).sort(([a],[b])=>a.localeCompare(b))))
  }
- async function refresh(name){
+ async function refresh(name,initial=false){
   const path=join(directory,name)
   try{
    const info=await lstat(path)
@@ -20,7 +20,8 @@ export function createPluginRegistry({directory,getPlugins,publish,onError=()=>{
    onError(name,e);return false
   }
   try{
-   const namespace=await load(pathToFileURL(path).href+'?revision='+ ++generation)
+   const url=pathToFileURL(path).href
+   const namespace=await load(initial?url:url+'?revision='+ ++generation)
    const plugin=namespace.default??namespace
    if(!plugin||(typeof plugin!=='function'&&typeof plugin!=='object'))throw Error('Invalid plugin export')
    commit(name,plugin);return true
@@ -42,7 +43,7 @@ export function createPluginRegistry({directory,getPlugins,publish,onError=()=>{
  return {reload,async initialize(){
   const names=(await readdir(directory)).filter(isPluginFilename).sort((a,b)=>a.localeCompare(b))
   const results=[]
-  for(const name of names)results.push(await reload(name))
+  for(const name of names)results.push(await refresh(name,true))
   return {discovered:names.length,loaded:Object.keys(getPlugins()).length,failed:results.filter(x=>!x).length}
  }}
 }

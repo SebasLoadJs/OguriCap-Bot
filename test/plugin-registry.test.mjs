@@ -15,7 +15,9 @@ test('registry loads actual modules, preserves last good plugin and removes dele
   await writeFile(join(directory,'b.js'),'export default function b(){}')
   await writeFile(join(directory,'a.js'),'export default function a(){}')
   await symlink(join(directory,'a.js'),join(directory,'link.js'))
+  const original=await import((await import('node:url')).pathToFileURL(join(directory,'a.js')).href)
   await registry.initialize()
+  assert.equal(plugins['a.js'],original.default)
   assert.deepEqual(Object.keys(plugins),['a.js','b.js'])
   const prior=plugins['a.js']
   await writeFile(join(directory,'a.js'),'export default !!!!')
@@ -37,7 +39,7 @@ test('plugin state survives reload and both legacy stores are reconciled',()=>{
  assert.equal(resolvePluginKey(plugins,''),null)
  assert.equal(pluginState(data,'a.js',plugins['a.js']).disabled,true)
  setPluginState(data,plugins,'a.js',false)
- assert.equal(pluginState(data,'a.js',()=>{}).disabled,false)
+ assert.equal(pluginState(data,'a.js',Object.assign(()=>{},{disabled:true})).disabled,false)
  setPluginState(data,plugins,'a.js',true,'Maintenance')
  assert.equal(pluginState(data,'a.js',()=>{}).message,'Maintenance')
 })
@@ -45,6 +47,9 @@ test('old asynchronous connection transitions become stale',()=>{
  const revision=createConnectionRevision(),socket={}
  const close=revision(socket,'close')
  assert.equal(close(),true)
+ const duplicate=revision(socket,'close')
+ assert.equal(close(),true)
+ assert.equal(duplicate(),true)
  const open=revision(socket,'open')
  assert.equal(close(),false)
  assert.equal(open(),true)

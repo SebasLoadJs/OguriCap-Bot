@@ -1313,6 +1313,8 @@ async function connectionUpdate(update) {
 
   if (isNewLogin) global.conn.isInit = true
   const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
+  if(connection==='close')sourceSocket.oguriDisconnectReason=code
+  else if(connection==='open')sourceSocket.oguriDisconnectReason=undefined
 
   // Actualizar QR para el panel
   if (qr && connection !== 'open' && connection !== 'close') {
@@ -1478,7 +1480,7 @@ async function connectionUpdate(update) {
 
     // Never retry revoked/replaced sessions or stale events from a previous socket.
     const eligible = () => isCurrent() && shouldReconnectMain({ source: sourceSocket, current: global.conn,
-      state: global.stopped, manualDisconnect: global.panelApiMainDisconnect, reason })
+      state: global.stopped, manualDisconnect: global.panelApiMainDisconnect, reason:sourceSocket.oguriDisconnectReason??reason })
     if (!eligible()) return
     await runMainReconnect(sourceSocket, async () => {
       global.__mainReconnectAttempts = (global.__mainReconnectAttempts || 0) + 1

@@ -15,10 +15,8 @@ export function setPluginState(data,plugins,name,disabled,message=null,by='owner
  if(!data||!Object.hasOwn(plugins||{},name)||typeof disabled!=='boolean')throw Error('Invalid plugin state')
  data.disabledPlugins||={}
  if(disabled)data.disabledPlugins[name]={disabled:true,message:typeof message==='string'?message.trim().slice(0,500)||null:null,disabledAt:new Date().toISOString(),disabledBy:by}
- else delete data.disabledPlugins[name]
+ else data.disabledPlugins[name]={disabled:false}
  if(data.panel?.disabledPlugins)delete data.panel.disabledPlugins[name]
  try{plugins[name].disabled=disabled}catch{}
- // Enabling an intrinsically disabled or immutable export must survive restart.
- if(!disabled&&plugins[name]?.disabled===true)data.disabledPlugins[name]={disabled:false}
  return pluginState(data,name,plugins[name])
 }
