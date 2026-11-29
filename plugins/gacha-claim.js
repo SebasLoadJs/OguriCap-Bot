@@ -1,3 +1,4 @@
+import { currentQuotedRoll, sameRoll } from '../lib/gacha-claim-state.js'
 import { promises as fs } from 'fs'
 
 const charactersFilePath = './lib/characters.json'
@@ -8,7 +9,7 @@ async function loadCharacters() {
 }
 
 function getCharacterById(id, characters) {
-  return Object.values(characters).flatMap(series => series.characters).find(char => char.id === id)
+  return Object.values(characters).flatMap(series => Array.isArray(series?.characters) ? series.characters : []).find(char => String(char?.id) === String(id))
 }
 
 // Función de verificación simplificada - siempre retorna true
@@ -25,7 +26,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
   
   try {
     const userData = global.db.data.users[m.sender]
-    const now = Date.now()
+    let now = Date.now()
     const cooldown = 30 * 60 * 1000 // 30 minutos
     
     if (userData.lastClaim && now < userData.lastClaim) {
@@ -40,15 +41,14 @@ let handler = async (m, { conn, usedPrefix, command }) => {
       return m.reply(`ꕥ Debes esperar *${timeStr.trim()}* para usar *${usedPrefix + command}* de nuevo.`)
     }
     
-    const characterId = chatData.lastRolledCharacter?.id || ''
-    const quotedMsgId = m.quoted?.key?.id || m.quoted?.id
-    const canClaim = (quotedMsgId && quotedMsgId === chatData.lastRolledMsgId) || 
-                    (m.quoted?.text?.includes(characterId) && characterId)
-    
-    if (!canClaim) return m.reply('❀ Debes citar un personaje válido para reclamar.')
-    
-    const rolledId = chatData.lastRolledId
+    const roll = currentQuotedRoll(chatData, m.quoted)
+    if (!roll) return m.reply('❀ Debes citar el mensaje del personaje actual para reclamar.')
+    const rolledId = roll.characterId
     const characters = await loadCharacters()
+    // Another roll or claim may have completed while reading the catalog.
+    if (!sameRoll(global.db.data.chats?.[m.chat], roll)) return m.reply('❀ El personaje cambió. Cita el último personaje disponible.')
+    now = Date.now()
+    if (userData.lastClaim && now < userData.lastClaim) return m.reply('❀ Ya reclamaste un personaje. Espera a que termine tu tiempo de espera.')
     const character = getCharacterById(rolledId, characters)
     
     if (!character) return m.reply('ꕥ Personaje no encontrado en characters.json')
@@ -84,7 +84,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     userData.lastClaim = now + cooldown
     
     if (!Array.isArray(userData.characters)) userData.characters = []
-    if (!userData.characters.includes(rolledId)) userData.characters.push(rolledId)
+    if (!userData.characters.some(id => String(id) === rolledId)) userData.characters.push(rolledId)
     
     let userName = global.db.data.users[m.sender]?.name || m.sender.split('@')[0]
     const characterName = charData.name
@@ -98,7 +98,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     await conn.reply(m.chat, `❀ ${message} (${expireTime}s)`, m)
     
   } catch (error) {
-    await conn.reply(m.chat, `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${error.message}`, m)
+    throw new Error('Gacha claim failed')
   }
 }
 
