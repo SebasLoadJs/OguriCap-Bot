@@ -36,7 +36,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/wa-candidate"
           cd "$RUNNER_TEMP/wa-candidate"
           npm init -y
-          npm install --ignore-scripts --legacy-peer-deps --allow-git=all --no-audit --no-fund "baileys@$BAILEYS_SPEC" jimp@1.6.0
+          npm install --ignore-scripts --legacy-peer-deps --allow-git=all --no-audit --no-fund "baileys@$BAILEYS_SPEC" jimp@1.7.0
       - name: Inspect exports and local protobuf codec (no sessions)
         run: node scripts/check-baileys-candidate.mjs "$RUNNER_TEMP/wa-candidate"
       - name: Inspect dependency advisories

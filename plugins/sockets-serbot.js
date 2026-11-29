@@ -542,7 +542,7 @@ export async function yukiJadiBot(options) {
         const notifyDigits = normalizeWhatsAppNumber(stableKey)
         const notifyJid = notifyDigits ? `${notifyDigits}@s.whatsapp.net` : null
         if (isNewLogin) sock.isInit = false
-        if (qr && !mcode) {
+        if (qr && !mcode && connection!=='open' && connection!=='close') {
           try {
             api?.onUpdate?.({ qr_data: qr, estado: 'pendiente', updated_at: new Date().toISOString() })
           } catch { }
@@ -555,7 +555,7 @@ export async function yukiJadiBot(options) {
           }
           return
         }
-        if (qr && mcode) {
+        if (qr && mcode && connection!=='open' && connection!=='close') {
           // Guard: solo generar código una vez (variable externa, persiste entre reconexiones)
           if (pairingCodeRequested) return
           pairingCodeRequested = true
@@ -568,7 +568,15 @@ export async function yukiJadiBot(options) {
           if (!pairingNumber) return resolveOnce({ success: false, error: 'pairingNumber requerido' })
 
           // Generar código para subbot (WhatsApp genera el código automáticamente)
-          let secret = await sock.requestPairingCode(pairingNumber)
+          let secret
+          const pairingSocket=sock
+          try{secret=await pairingSocket.requestPairingCode(pairingNumber)}catch(error){
+            pairingCodeRequested=false
+            console.error('[Subbot] No se pudo generar el código',error?.name||'Error')
+            return resolveOnce({success:false,error:'pairing_failed'})
+          }
+          if(terminal||sock!==pairingSocket||pairingSocket.oguriConnectionState==='close')return
+          if(typeof secret!=='string'||!secret.trim()){pairingCodeRequested=false;return resolveOnce({success:false,error:'invalid_pairing_code'})}
           console.log(chalk.cyan(`[ ✿ ] Código de vinculación generado para: ${pairingNumber}`))
 
           // Formatear el código
@@ -582,7 +590,7 @@ export async function yukiJadiBot(options) {
           resolveOnce({ success: true, pairingCode: secret })
           if (m?.chat) {
             // texto plano con instrucciones + código como fallback
-            txtCode = await conn.sendMessage(m.chat, { text: rtx2 }, { quoted: m })
+            txtCode = await conn.sendMessage(m.chat, { text: rtx2+'\n\n*Código:* `'+secret+'`' }, { quoted: m })
             const content = {
               interactiveMessage: proto.Message.InteractiveMessage.create({
                 body: proto.Message.InteractiveMessage.Body.create({
@@ -616,9 +624,7 @@ export async function yukiJadiBot(options) {
             )
 
             codeBot = msg
-            await conn.relayMessage(m.chat, msg.message, { messageId: msg.key.id })
-
-            console.log(`📱 Código SubBot generado: ${secret}`)
+            try{await conn.relayMessage(m.chat,msg.message,{messageId:msg.key.id})}catch{console.warn('[Subbot] Botón no disponible; código enviado como texto')}
           }
         }
         if (txtCode && txtCode.key) {
@@ -810,7 +816,7 @@ export async function yukiJadiBot(options) {
           reconnectInProgress = false
           reconnectAttempts = 0
           // Fix 3: llamar joinChannels inmediatamente al conectar, antes de cualquier otra operación
-          await joinChannels(sock)
+          void joinChannels(sock).catch(()=>{})
           if (!global.db.data?.users) loadDatabase()
           // Asegurar que el SUBBOT (su propia cuenta) siga los canales configurados
           let userName, userJid
@@ -978,8 +984,9 @@ export async function yukiJadiBot(options) {
         if (restatConn) {
           try { removeSubbotConn(sock) } catch { }
           const oldChats = sock.chats
-          try { sock.ws.close() } catch { }
           sock.ev.removeAllListeners()
+          try { sock.ws.close() } catch { }
+          pairingCodeRequested=false
           sock = makeWASocket(connectionOptions, { chats: oldChats })
           // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
           sock.isSubBot = true
@@ -1008,7 +1015,7 @@ export async function yukiJadiBot(options) {
         isInit = false
         return true
       }
-      creloadHandler(false)
+      await creloadHandler(false)
     } catch (e) {
       resolveOnce({ success: false, error: e?.message || String(e) })
     }

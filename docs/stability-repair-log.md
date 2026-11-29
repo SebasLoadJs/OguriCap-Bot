@@ -12,3 +12,10 @@ Verified code defects corrected in this patch:
 - Plugin loader errors were directed to silent socket logger; now visible locally. Reload handles file removal between exists/read.
 
 Regression tests target these behaviors. Not a proof of full runtime correctness: live WhatsApp, real PostgreSQL, all providers, full plugin imports/startup, remaining reload races, command collisions, state/persistence and dependency security still need verification. No new product features in this phase.
+
+
+## Connection and registry repair
+
+Previous CI 313/313. Both isolated imports succeeded after adding Jimp 1.6.0; security failed (Gata 34, Yudzxml 30 advisories). Jimp 1.6.0 introduced vulnerable transitives; retest with 1.7.0 as in production lock. No migration yet.
+
+Plugin registry now loads sorted stable files, serializes reloads, retains last good exports on error, skips symlinks and surfaces errors. Persisted disabled state is checked on every dispatch; panel and owner use same store and reject ambiguous partial names. Existing DB writes can fail after memory state changed (rollback not implemented). Main connection updates avoid QR early return and invalidate stale async work; reconnect requests serialized and stale sockets rejected. Initial duplicate credentials listener removed when final handler attaches. Subbot pairing failures are handled, plain-text fallback includes actual code, codes no longer printed in logs, reconnect resets pairing request guard. Channel following runs outside connection transition. No live connection test yet; startup event capture before handler registration, full listener lifecycle, subbot auth timers and shutdown remain pending.

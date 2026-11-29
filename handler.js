@@ -1,3 +1,4 @@
+import { pluginState } from './src/core/commands/plugin-policy.js'
 import { permitsPrivateCommand, shouldRestrictPrivate } from './src/core/commands/private-policy.js'
 import { acquireMessageTurn } from './src/core/commands/message-queue.js'
 import {messageDiagnostic,diagnosticError} from './src/core/logging/diagnostics.js'
@@ -424,14 +425,14 @@ async function handleMessage(chatUpdate, m) {
     for (const name in global.plugins) {
       const plugin = global.plugins[name]
       if (!plugin) continue
-      if (plugin.disabled) {
+      const state=pluginState(global.db?.data,name,plugin)
+      if (state.disabled) {
         // Si el mensaje viene de un comando que coincide con este plugin, responder con mensaje personalizado
         if (m.text && plugin.command) {
           const parsed = parseCommand(plugin.customPrefix || conn.prefix || global.prefix,m.text)
           const isMatch = parsed && commandMatches(plugin.command,parsed.command)
           if (isMatch) {
-            const cfg = global.db?.data?.disabledPlugins?.[name] ?? global.db?.data?.panel?.disabledPlugins?.[name]
-            const msg = cfg?.message || `ꕥ El comando está desactivado temporalmente.`
+            const msg = state.message || `ꕥ El comando está desactivado temporalmente.`
             try { await conn.reply(m.chat, msg, m) } catch {}
           }
         }

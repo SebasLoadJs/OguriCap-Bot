@@ -1,5 +1,6 @@
+import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { pruneTemp } from './lib/temp-cleanup.js'
-import { shouldReconnectMain, createReconnectGate } from './lib/connection-health.js'
+import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
@@ -19,7 +20,6 @@ import { spawn, execSync } from 'child_process'
 import lodash from 'lodash'
 import { yukiJadiBot } from './plugins/sockets-serbot.js'
 import chalk from 'chalk'
-import syntaxerror from 'syntax-error'
 import pino from 'pino'
 import Pino from 'pino'
 import path, { join, dirname } from 'path'
@@ -770,6 +770,8 @@ global.startPairingAuth = async function startPairingAuth(phoneNumber) {
 global.closeAuthConnection = async function closeAuthConnection() {
   try {
     global.panelApiMainDisconnect = true
+    global.stopped='close'
+    if(global.conn)global.conn.oguriConnectionState='close'
     try { global.panelAllowQr = false } catch {}
     try { global.panelApiMainQr = null } catch {}
     try { global.panelPairingCode = null } catch {}
@@ -790,7 +792,7 @@ global.closeAuthConnection = async function closeAuthConnection() {
 
 global.getMainAuthStatus = function getMainAuthStatus() {
   const statusRaw = global.stopped || 'unknown'
-  const connected = statusRaw === 'open' && Boolean(global.conn?.user?.id)
+  const connected = connectionState(global.conn,statusRaw)==='connected'
   let state = normalizeMainAuthState(global.botAuthState)
 
   if (connected) state = 'CONNECTED'
@@ -1294,10 +1296,13 @@ logger.subscribe(record=>pushPanelLog({tipo:'terminal',nivel:record.severity,men
 // MANEJADOR DE ACTUALIZACIONES DE CONEXIÓN
 // ============================================
 const runMainReconnect = createReconnectGate()
+const mainConnectionRevision=createConnectionRevision()
 async function connectionUpdate(update) {
   const sourceSocket = this
-  if (sourceSocket !== global.conn) return
+  if (sourceSocket !== global.conn || global.panelApiMainDisconnect) return
   const { connection, lastDisconnect, isNewLogin, qr } = update
+  const revision=mainConnectionRevision(sourceSocket,connection)
+  const isCurrent=()=>sourceSocket===global.conn&&!global.panelApiMainDisconnect&&revision()
   const previousConnection = sourceSocket.oguriConnectionState
   if (connection) sourceSocket.oguriConnectionState = connection
 
@@ -1310,12 +1315,11 @@ async function connectionUpdate(update) {
   const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
 
   // Actualizar QR para el panel
-  if (qr) {
+  if (qr && connection !== 'open' && connection !== 'close') {
     // Si el método es pairing, no guardar ni emitir QR para evitar bucles
     if ((global.panelAuthMethod || panelAuthMethod) === 'pairing') {
       console.log(chalk.yellow('⚠️  QR recibido pero método es pairing, ignorando...'))
-      return
-    }
+    } else {
 
     // Estado de autenticacion para el panel
     try {
@@ -1331,14 +1335,15 @@ async function connectionUpdate(update) {
     global.panelApiMainQr = qr
 
     // Si el panel aún no ha pedido ver el QR, no lo emitimos por Socket.IO
-    if (!global.panelAllowQr) return
-
-    // Emitir QR via Socket.IO sólo cuando el panel lo haya solicitado
-    try {
-      const { emitBotQR } = await import('./services/socket-io.js')
-      emitBotQR(qr)
-    } catch {}
+    if (global.panelAllowQr) {
+      try {
+        const { emitBotQR } = await import('./services/socket-io.js')
+        if(isCurrent())emitBotQR(qr)
+      } catch {}
+    }
+    }
   }
+  if(!isCurrent())return
 
   // Actualizar último seen
   if (connection === 'open') {
@@ -1368,14 +1373,16 @@ async function connectionUpdate(update) {
     // Emitir conexión via Socket.IO
     try {
       const { emitBotConnected, emitBotStatus } = await import('./services/socket-io.js')
-      emitBotConnected(global.conn.user?.id)
+      if(!isCurrent())return
+      emitBotConnected(sourceSocket.user?.id)
       emitBotStatus()
       
       // Notificación persistente
       const { sendTemplateNotification } = await import('./services/notification/index.js')
-      sendTemplateNotification('bot_connected')
+      if(isCurrent())sendTemplateNotification('bot_connected')
     } catch {}
 
+    if(!isCurrent())return
     if (global.__panelLastConnState !== 'open') {
       pushPanelLog({
         tipo: 'bot',
@@ -1404,7 +1411,7 @@ async function connectionUpdate(update) {
 
   // NOTA: antes aquí había un reloadHandler(true) extra que duplicaba la reconexión
   // del branch connection === "close" (dos sockets por cada cierre). Eliminado.
-  if (code && code !== DisconnectReason.loggedOut && !conn?.isConnected) {
+  if (code && code !== DisconnectReason.loggedOut && !sourceSocket?.isConnected) {
     global.timestamp.connect = new Date()
   }
 
@@ -1417,7 +1424,9 @@ async function connectionUpdate(update) {
   }
   
   if (connection === "open") {
-    await joinChannels(conn)
+    // Channel following is ancillary; do not delay connection state transitions.
+    void joinChannels(sourceSocket).catch(()=>{})
+    if(!isCurrent())return
     // Limpiar QR del panel
     global.panelApiMainQr = null
     global.panelApiMainDisconnect = false
@@ -1433,14 +1442,16 @@ async function connectionUpdate(update) {
     // Emitir desconexión via Socket.IO
     try {
       const { emitBotDisconnected, emitBotStatus } = await import('./services/socket-io.js')
+      if(!isCurrent())return
       emitBotDisconnected(reason)
       emitBotStatus()
 
       // Notificación persistente
       const { sendTemplateNotification } = await import('./services/notification/index.js')
-      sendTemplateNotification('bot_disconnected', { reason })
+      if(isCurrent())sendTemplateNotification('bot_disconnected', { reason })
     } catch {}
 
+    if(!isCurrent())return
     if (global.__panelLastConnState !== 'close') {
       pushPanelLog({
         tipo: 'bot',
@@ -1466,7 +1477,7 @@ async function connectionUpdate(update) {
     }
 
     // Never retry revoked/replaced sessions or stale events from a previous socket.
-    const eligible = () => shouldReconnectMain({ source: sourceSocket, current: global.conn,
+    const eligible = () => isCurrent() && shouldReconnectMain({ source: sourceSocket, current: global.conn,
       state: global.stopped, manualDisconnect: global.panelApiMainDisconnect, reason })
     if (!eligible()) return
     await runMainReconnect(sourceSocket, async () => {
@@ -1479,7 +1490,7 @@ async function connectionUpdate(update) {
     })
   }
 
-  if (connection) global.__panelLastConnState = connection
+  if (connection && isCurrent()) global.__panelLastConnState = connection
 }
 
 process.on('uncaughtException', async (err) => {
@@ -1508,7 +1519,14 @@ let handler = await import('./handler.js')
 // ============================================
 // RELOAD HANDLER - MEJORADO
 // ============================================
-global.reloadHandler = async function (restatConn) {
+let reloadTail=Promise.resolve()
+global.reloadHandler = function(restatConn){
+ const source=global.conn
+ const task=reloadTail.then(()=>restatConn&&(source!==global.conn||global.panelApiMainDisconnect)?false:reloadHandlerInternal(restatConn))
+ reloadTail=task.catch(()=>{})
+ return task
+}
+async function reloadHandlerInternal(restatConn) {
   try {
     const Handler = await import(`./handler.js?update=${Date.now()}`).catch(console.error)
     if (Object.keys(Handler || {}).length) handler = Handler
@@ -1517,11 +1535,8 @@ global.reloadHandler = async function (restatConn) {
   }
   
   if (restatConn) {
-    const oldChats = global.conn.chats
-    try {
-      global.conn.ws.close()
-    } catch { }
-    global.conn.ev.removeAllListeners()
+    const oldSocket=global.conn
+    const oldChats = oldSocket.chats
     
     // Recargar configuración del panel antes de reconectar (preferir in-memory/DB)
     let currentOptions = { ...connectionOptions }
@@ -1549,7 +1564,11 @@ global.reloadHandler = async function (restatConn) {
       console.warn(chalk.yellow('⚠️  Error leyendo config del panel en reload'))
     }
 
+    if(global.panelApiMainDisconnect||global.conn!==oldSocket)return false
+    oldSocket.ev.removeAllListeners()
+    try{oldSocket.ws.close()}catch{}
     global.conn = makeWASocket(currentOptions, { chats: oldChats })
+    global.stopped='connecting'
     isInit = true
   }
   
@@ -1575,14 +1594,6 @@ global.reloadHandler = async function (restatConn) {
     }
   }
   
-  const currentDateTime = new Date()
-  const messageDateTime = new Date(global.conn.ev)
-  
-  if (currentDateTime >= messageDateTime) {
-    const chats = Object.entries(global.conn.chats).filter(([jid, chat]) => !jid.endsWith('@g.us') && chat.isChats).map((v) => v[0])
-  } else {
-    const chats = Object.entries(global.conn.chats).filter(([jid, chat]) => !jid.endsWith('@g.us') && chat.isChats).map((v) => v[0])
-  }
   
   global.conn.ev.on('messages.upsert', global.conn.handler)
   try {
@@ -1591,6 +1602,7 @@ global.reloadHandler = async function (restatConn) {
     global.conn.ev.on('messages.upsert', global.conn.providerMediaHandler)
   } catch {}
   global.conn.ev.on('connection.update', global.conn.connectionUpdate)
+  global.conn.ev.off('creds.update',saveCreds)
   global.conn.ev.on('creds.update', global.conn.credsUpdate)
   isInit = false
   return true
@@ -1837,60 +1849,22 @@ if (global.yukiJadibts) {
 // SISTEMA DE PLUGINS
 // ============================================
 const pluginFolder = join(__dirname, 'plugins')
-const pluginFilter = (filename) => typeof filename === 'string' && /^[^/\\]+\.js$/.test(filename)
 global.plugins = {}
-
-async function filesInit() {
-  for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
-    try {
-      const file = global.__filename(join(pluginFolder, filename))
-      const module = await import(file)
-      global.plugins[filename] = module.default || module
-    } catch (e) {
-      console.error('[Plugins] No se pudo cargar '+filename, e?.name || 'Error', e?.message || '')
-      delete global.plugins[filename]
-    }
-  }
-}
-
-await filesInit()
-logEvent('PLUGINS_LOADED',{count:Object.keys(global.plugins).length})
-
-global.reload = async (_ev, filename) => {
-  if (pluginFilter(filename)) {
-    const dir = global.__filename(join(pluginFolder, filename), true)
-    if (filename in global.plugins) {
-      if (existsSync(dir)) global.conn?.logger?.info(` updated plugin - '${filename}'`)
-      else {
-        global.conn?.logger?.warn(`deleted plugin - '${filename}'`)
-        return delete global.plugins[filename]
-      }
-    } else global.conn?.logger?.info(`new plugin - '${filename}'`)
-    
-    if (!existsSync(dir)) return
-    let source
-    try { source=readFileSync(dir) } catch(e) { if(e.code!=='ENOENT')console.warn('[Plugins] No se pudo leer '+filename,e.code);return }
-    const err = syntaxerror(source, filename, {
-      sourceType: 'module',
-      allowAwaitOutsideFunction: true,
-    })
-    
-    if (err) global.conn?.logger?.error(`syntax error while loading '${filename}'\n${format(err)}`)
-    else {
-      try {
-        const module = (await import(`${global.__filename(dir)}?update=${Date.now()}`))
-        global.plugins[filename] = module.default || module
-      } catch (e) {
-        global.conn?.logger?.error(`error require plugin '${filename}\n${format(e)}'`)
-      } finally {
-        global.plugins = Object.fromEntries(Object.entries(global.plugins).sort(([a], [b]) => a.localeCompare(b)))
-      }
-    }
-  }
-}
-
+const registry=createPluginRegistry({
+ directory:pluginFolder,
+ getPlugins:()=>global.plugins,
+ publish:plugins=>{global.plugins=plugins},
+ onError:(name,error)=>console.error('[Plugins] No se pudo cargar '+name,error?.name||'Error',error?.message||'')
+})
+const pluginSummary=await registry.initialize()
+logEvent('PLUGINS_LOADED',{count:pluginSummary.loaded})
+if(pluginSummary.failed)console.warn('[Plugins] '+pluginSummary.failed+' archivos no se pudieron cargar')
+global.reload=(_event,filename)=>registry.reload(filename)
 Object.freeze(global.reload)
-watch(pluginFolder, global.reload)
+const pluginWatcher=watch(pluginFolder,(_event,filename)=>{
+ void global.reload(_event,filename).catch(error=>console.error('[Plugins] Error de recarga',error?.message||'Error'))
+})
+pluginWatcher.on('error',error=>console.error('[Plugins] Monitor de archivos detenido',error?.message||'Error'))
 await global.reloadHandler()
 
 if (shouldWaitForPanelAuthChoice) {

@@ -1,3 +1,4 @@
+import { resolvePluginKey, pluginState, setPluginState } from '../../src/core/commands/plugin-policy.js'
 /**
  * api/routes/plugins.js — GET /api/plugins  |  PATCH /api/plugins/:name
  */
@@ -14,18 +15,10 @@ export async function handlePlugins({ req, res, url }) {
   // ── GET /api/plugins ──────────────────────────────────────────────────────
   if (pathname === '/api/plugins' && method === 'GET') {
     const plugins = global.plugins || {}
-    const disabled = global.db?.data?.disabledPlugins || global.db?.data?.panel?.disabledPlugins || {}
-    // Re-sync in-memory disabled flags from persistent store (fixes state after restart)
-    for (const [key, state] of Object.entries(disabled)) {
-      if (plugins[key]) plugins[key].disabled = !!state?.disabled
-    }
-    const list = Object.entries(plugins).map(([name, p]) => ({
+    const list = Object.entries(plugins).map(([name,p]) => ({
       name,
       label: p?.label || name.replace(/\.js$/, ''),
-      // persistent store wins over in-memory flag (in-memory resets on restart)
-      disabled: !!disabled[name]?.disabled || !!p?.disabled,
-      message: disabled[name]?.message || null,
-      disabledAt: disabled[name]?.disabledAt || null,
+      ...pluginState(global.db?.data,name,p),
       tags: Array.isArray(p?.tags) ? p.tags : [],
       help: Array.isArray(p?.help) ? p.help : [],
       description: p?.description || p?.desc || null,
@@ -40,8 +33,9 @@ export async function handlePlugins({ req, res, url }) {
     if (!auth?.user) return json(res, 401, { error: 'No autorizado' })
     if (!isAdmin(auth.user)) return json(res, 403, { error: 'Sin permisos' })
 
-    const name = decodeURIComponent(match[1])
-    const key  = resolvePluginKey(name)
+    let name
+    try{name=decodeURIComponent(match[1])}catch{return json(res,400,{error:'Nombre inválido'})}
+    const key  = resolvePluginKey(global.plugins,name)
     if (!key) return json(res, 404, { error: `Plugin '${name}' no encontrado` })
 
     let body = {}
@@ -59,37 +53,11 @@ export async function handlePlugins({ req, res, url }) {
     if (typeof disabled !== 'boolean') return json(res, 400, { error: 'Campo "disabled" requerido (boolean)' })
 
     if (!global.db?.data) return json(res, 503, { error: 'DB no disponible' })
-    global.db.data.disabledPlugins ||= {}
-
-    if (global.plugins[key]) global.plugins[key].disabled = disabled
-
-    if (disabled) {
-      global.db.data.disabledPlugins[key] = {
-        disabled: true,
-        message: typeof message === 'string' ? message.trim() || null : null,
-        disabledAt: new Date().toISOString(),
-        disabledBy: auth.user.username || 'panel',
-      }
-    } else {
-      delete global.db.data.disabledPlugins[key]
-    }
-
-    if (global.db?.write) global.db.write().catch(() => {})
-
-    return json(res, 200, {
-      name: key,
-      disabled,
-      message: global.db.data.disabledPlugins[key]?.message || null,
-    })
+    const state=setPluginState(global.db.data,global.plugins,key,disabled,message,auth.user.username||'panel')
+    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return json(res,503,{error:'No se pudo guardar el cambio'})}
+    return json(res,200,{name:key,...state})
   }
 
   return null // no manejado
 }
 
-function resolvePluginKey(name) {
-  const plugins = global.plugins || {}
-  if (plugins[name]) return name
-  if (plugins[name + '.js']) return name + '.js'
-  const lower = name.toLowerCase()
-  return Object.keys(plugins).find(k => k.toLowerCase().includes(lower)) || null
-}

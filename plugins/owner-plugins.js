@@ -1,3 +1,4 @@
+import { resolvePluginKey, pluginState, setPluginState } from '../src/core/commands/plugin-policy.js'
 /**
  * owner-plugins.js — Gestión de plugins desde WhatsApp (solo owner)
  * Comandos: #plugin list | #plugin off <nombre> [mensaje] | #plugin on <nombre>
@@ -12,13 +13,12 @@ const handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
   if (!global.db.data.panel) global.db.data.panel = {}
   if (!global.db.data.panel.disabledPlugins) global.db.data.panel.disabledPlugins = {}
 
-  const disabled = global.db.data.panel.disabledPlugins
 
   // ── LIST ──────────────────────────────────────────────────────────────────
   if (!sub || sub === 'list') {
     const all = Object.keys(global.plugins || {})
-    const dis = all.filter(p => global.plugins[p]?.disabled)
-    const en  = all.filter(p => !global.plugins[p]?.disabled)
+    const dis = all.filter(p => pluginState(global.db.data,p,global.plugins[p]).disabled)
+    const en  = all.filter(p => !pluginState(global.db.data,p,global.plugins[p]).disabled)
     return m.reply(
       `*🔌 Plugins (${all.length})*\n\n` +
       `✅ *Activos (${en.length}):*\n${en.map(p => `  • ${p.replace('.js','')}`).join('\n') || '  ninguno'}\n\n` +
@@ -31,12 +31,12 @@ const handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
     const name = args[1]
     if (!name) return m.reply(`ꕥ Uso: ${usedPrefix}plugin off <nombre> [mensaje]`)
 
-    const key = resolvePluginKey(name)
+    const key = resolvePluginKey(global.plugins,name)
     if (!key) return m.reply(`ꕥ Plugin *${name}* no encontrado.`)
 
     const msg = args.slice(2).join(' ').trim() || null
-    global.plugins[key].disabled = true
-    disabled[key] = { disabled: true, message: msg, disabledAt: new Date().toISOString() }
+    setPluginState(global.db.data,global.plugins,key,true,msg)
+    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
 
     return m.reply(`❌ Plugin *${key.replace('.js','')}* desactivado.${msg ? `\n> Mensaje: _${msg}_` : ''}`)
   }
@@ -46,27 +46,16 @@ const handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
     const name = args[1]
     if (!name) return m.reply(`ꕥ Uso: ${usedPrefix}plugin on <nombre>`)
 
-    const key = resolvePluginKey(name)
+    const key = resolvePluginKey(global.plugins,name)
     if (!key) return m.reply(`ꕥ Plugin *${name}* no encontrado.`)
 
-    if (global.plugins[key]) global.plugins[key].disabled = false
-    delete disabled[key]
+    setPluginState(global.db.data,global.plugins,key,false)
+    try{if(global.db.write&&await global.db.write()===false)throw Error('write failed')}catch{return m.reply('No se pudo guardar el cambio. Intenta nuevamente.')}
 
     return m.reply(`✅ Plugin *${key.replace('.js','')}* activado.`)
   }
 
   return m.reply(`ꕥ Subcomando no reconocido.\nUso: ${usedPrefix}plugin list | off <nombre> [msg] | on <nombre>`)
-}
-
-function resolvePluginKey(name) {
-  const plugins = global.plugins || {}
-  // exacto
-  if (plugins[name]) return name
-  // con .js
-  if (plugins[name + '.js']) return name + '.js'
-  // búsqueda parcial case-insensitive
-  const lower = name.toLowerCase()
-  return Object.keys(plugins).find(k => k.toLowerCase().includes(lower)) || null
 }
 
 handler.command = ['plugin', 'plugins']
