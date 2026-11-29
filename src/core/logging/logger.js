@@ -1,3 +1,4 @@
+import {presentEvent} from './presentation.js'
 import {diagnosticText} from './diagnostics.js'
 import pino from 'pino'
 import pretty from 'pino-pretty'
@@ -81,11 +82,10 @@ export function createOguriLogger({level=process.env.LOG_LEVEL||'info',format=pr
  const prettyLine=pretty.prettyFactory({colorize:color,singleLine:true,translateTime:'HH:MM:ss',ignore:'pid,hostname,eventCode,category,severity,message,context',hideObject:true,
   messageFormat(log,key){
    const context=log.context||{}
-   if(log.eventCode==='SESSION_CONNECTED'){
-    const instance=context.instance==='subbot'?'Subbot':'Principal'
-    const identity=context.pushname||'Nombre no disponible'
-    const number=context.phone?' ('+context.phone+')':''
-    return paint.cyan.bold('[WhatsApp · '+instance+']')+' '+paint.green('Conectado a: '+identity+number)
+   if(format==='aurora'){
+    const text=presentEvent({eventCode:log.eventCode,message:String(log[key]||''),context})
+    const marker=log.eventCode==='SESSION_CONNECTED'||log.eventCode==='COMMAND_COMPLETED'||log.eventCode==='PLUGINS_LOADED'?'✓ ':log.level>=50?'! ':'· '
+    return (log.level>=50?paint.red:log.level===40?paint.yellow:paint.cyan)(marker)+text
    }
    const detail=Object.entries(context).map(([k,v])=>k+'='+v).join(' · ')
    return paint.cyan.bold('['+log.category+']')+' '+String(log[key]||'')+(detail?'  '+paint.dim(detail):'')

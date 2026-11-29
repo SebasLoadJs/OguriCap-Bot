@@ -14,3 +14,8 @@ LOG_LEVEL=debug shows ingress, normalization, recognized commands, selected perm
 
 
 The human-readable connection line uses `Conectado a: <WhatsApp name> (+number)` with the Principal/Subbot tag. The underlying pushname field is retained in local structured JSON, not displayed as a technical label in Aurora/Pretty. Shared history stays unchanged.
+
+
+## Presentation rule
+
+Aurora uses human-readable sentences in Spanish rather than event codes, raw key=value fields or implementation categories. Pretty/JSON retain technical context for developers; detailed local diagnostic fields remain available in Aurora when enabled. User messages explain the result and next action. Do not confuse response-send duration with network latency or recipient delivery. Ping uses the observed first reply duration and process uptime, no external neofetch or shell commands. Changes are incremental; legacy messages and terminal output still need migration.
