@@ -24,7 +24,7 @@ test('publication is private until approval and isolated by bot',async t=>{
  assert.equal((await catalog.list(scope)).total,0)
  await assert.rejects(catalog.get(scope,record.id),/pack_missing/)
  assert.equal((await catalog.list(scope,'',{moderator:true})).total,1)
- await assert.rejects(catalog.approve(scope,record.id,false),/forbidden/)
+ assert.throws(()=>catalog.approve(scope,record.id,false),/forbidden/)
  await catalog.approve(scope,record.id,true)
  assert.equal((await catalog.list(scope,'favoritos')).total,1)
  const other=libraryIdentity('444@s.whatsapp.net','444@s.whatsapp.net')

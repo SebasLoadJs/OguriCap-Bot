@@ -1,3 +1,4 @@
+import { premiumStatus } from './lib/premium-engine.js'
 import { smsg } from "./lib/simple.js"
 import { format } from "util"
 import { fileURLToPath } from "url"
@@ -234,7 +235,7 @@ async function handleMessage(chatUpdate, m) {
       .filter(j => j !== '@s.whatsapp.net')
     const isROwner = ownerJids.some(j => areJidsSameUser(j, m.sender))
     const isOwner = isROwner || m.fromMe
-    const isPrems = isROwner || global.prems.map(v => v.replace(/[^0-9]/g, "") + "@s.whatsapp.net").includes(m.sender) || user.premium == true
+    const isPrems = premiumStatus(user,{sender:m.sender,allowlist:global.prems,owner:isROwner}).active
     const isOwners = [this.user.jid, ...ownerJids].some(j => areJidsSameUser(j, m.sender))
 
     // ============================================
