@@ -1,3 +1,4 @@
+import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
@@ -1860,8 +1861,8 @@ if (global.yukiJadibts) {
 // ============================================
 // SISTEMA DE PLUGINS
 // ============================================
-const pluginFolder = global.__dirname(join(__dirname, './plugins/index'))
-const pluginFilter = (filename) => /\.js$/.test(filename)
+const pluginFolder = join(__dirname, 'plugins')
+const pluginFilter = (filename) => typeof filename === 'string' && /^[^/\\]+\.js$/.test(filename)
 global.plugins = {}
 
 async function filesInit() {
@@ -1877,7 +1878,8 @@ async function filesInit() {
   }
 }
 
-filesInit().then((_) => Object.keys(global.plugins)).catch(console.error)
+await filesInit()
+console.log(`[PLUGINS] ${Object.keys(global.plugins).length} módulos cargados`)
 
 global.reload = async (_ev, filename) => {
   if (pluginFilter(filename)) {
@@ -1890,6 +1892,7 @@ global.reload = async (_ev, filename) => {
       }
     } else global.conn?.logger?.info(`new plugin - '${filename}'`)
     
+    if (!existsSync(dir)) return
     const err = syntaxerror(readFileSync(dir), filename, {
       sourceType: 'module',
       allowAwaitOutsideFunction: true,
@@ -1956,30 +1959,19 @@ async function _quickTest() {
   Object.freeze(global.support)
 }
 
-// Limpieza de archivos temporales
-setInterval(async () => {
-  const tmpDir = join(__dirname, 'tmp')
+// Limpieza limitada al directorio temporal propio; nunca borrar sesiones ni archivos recientes.
+let cleanupRunning = false
+const cleanupTimer = setInterval(async () => {
+  if (cleanupRunning) return
+  cleanupRunning = true
   try {
-    let removed = 0
-    const cleanTmp = (dir, depth = 0) => {
-      for (const file of readdirSync(dir)) {
-        const filePath = join(dir, file)
-        const stat = statSync(filePath)
-        if (stat.isDirectory()) {
-          cleanTmp(filePath, depth + 1)
-          try { rmSync(filePath, { recursive: false }) } catch {}
-          continue
-        }
-        unlinkSync(filePath)
-        removed += 1
-      }
-    }
-    cleanTmp(tmpDir)
-    if (removed) console.log(chalk.gray(`→ Archivos TMP eliminados: ${removed}`))
+    const result = await pruneTemp(join(__dirname, 'tmp'))
+    if (result.removed) console.log(chalk.gray(`[TMP] ${result.removed} archivos antiguos eliminados`))
   } catch (error) {
-    console.log(chalk.gray(`→ Limpieza TMP parcial: ${error?.message || error}`))
-  }
-}, 30 * 1000)
+    console.warn('[TMP_CLEANUP]', error?.code || error?.name)
+  } finally { cleanupRunning = false }
+}, 30 * 60 * 1000)
+cleanupTimer.unref?.()
 
 _quickTest().catch(console.error)
 

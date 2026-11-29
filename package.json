@@ -20,25 +20,24 @@
     "start:panel": "cd frontend-next && npm start",
     "verify:config": "node scripts/verify-config.js",
     "setup:postgres": "docker-compose up postgres -d && sleep 5 && npm run verify:config",
-    "setup:postgres:win": "powershell -ExecutionPolicy Bypass -File scripts/setup-postgres.ps1",
     "setup:postgres:unix": "bash scripts/setup-postgres.sh",
     "clean": "rm -rf node_modules frontend-next/node_modules",
     "clean:logs": "rm -rf logs/* Sessions/*/logs/*",
-    "backup": "tar -czf backup-$(date +%Y%m%d-%H%M%S).tar.gz --exclude=node_modules --exclude=.git .",
+    "backup": "bash scripts/backup.sh",
     "health": "node --version && npm --version",
     "test": "node --test test/*.test.mjs",
     "test:watch": "node --test --watch test/*.test.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/melodiabl/OguriCap-Bot.git"
+    "url": "git+https://github.com/SebasLoadJs/OguriCap-Bot.git"
   },
   "author": "melodiabl",
   "license": "MIT-License",
   "bugs": {
-    "url": "https://github.com/melodiabl/OguriCap-Bot/issues"
+    "url": "https://github.com/SebasLoadJs/OguriCap-Bot/issues"
   },
-  "homepage": "https://github.com/melodiabl/OguriCap-Bot#readme",
+  "homepage": "https://github.com/SebasLoadJs/OguriCap-Bot#readme",
   "dependencies": {
     "@hapi/boom": "^10.0.1",
     "@vitalets/google-translate-api": "^8.0.0",

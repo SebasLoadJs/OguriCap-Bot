@@ -2,7 +2,7 @@
 
 set -Eeuo pipefail
 
-readonly OGURI_REPO_URL="${OGURI_REPO_URL:-https://github.com/melodiabl/OguriCap-Bot.git}"
+readonly OGURI_REPO_URL="${OGURI_REPO_URL:-https://github.com/SebasLoadJs/OguriCap-Bot.git}"
 readonly OGURI_MIN_NODE_MAJOR=20
 
 info() { printf '\033[1;36m[INFO]\033[0m %s\n' "$*"; }

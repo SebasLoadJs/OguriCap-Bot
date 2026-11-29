@@ -44,11 +44,10 @@ jspm_packages/
 # Yarn Integrity file
 .yarn-integrity
 
-# Git
-# NOTE: We keep `.git` inside the image so the in-bot `update/fix` command can run `git pull`.
-# If you don't want this, re-enable these lines and rebuild the image.
-# .git
-# .gitignore
+# Git metadata is not part of runtime images
+.git
+.gitignore
+.github/
 
 # Docker
 Dockerfile*
@@ -86,3 +85,19 @@ temp/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Exclude secrets, local configuration, development artifacts
+.env
+.env.*
+!.env.example
+.config/
+sessions/
+**/node_modules/
+**/.next/
+coverage/
+test/
+docs/
+*.bak
+*.backup
+*.zip
+*.tar.gz

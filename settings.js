@@ -43,7 +43,7 @@ global.catalogo = fs.readFileSync('./lib/catalogo.jpg')
 global.group = "https://chat.whatsapp.com/EYi0JuSqDj3LYJ83ohRdMm"
 global.community = "https://chat.whatsapp.com/HY3r3RwkOOKCs6OxCzsEFW"
 global.channel = "https://whatsapp.com/channel/0029VbBZ4YX4inoqvA74nA20"
-global.github = "https://github.com/melodiabl/OguriCap-Bot.git"
+global.github = "https://github.com/SebasLoadJs/OguriCap-Bot.git"
 global.gmail = "melodiayaoivv@gmail.com"
 global.ch = {
 ch1: "120363404287449613@newsletter"

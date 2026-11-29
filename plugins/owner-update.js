@@ -1,42 +1,13 @@
-import { execSync } from 'child_process'
-import { existsSync } from 'fs'
-
-var handler = async (m, { conn, text, isROwner }) => {
-if (!isROwner) return
-await m.react('🕒')
-try {
-if (!existsSync('./.git')) {
+import {existsSync} from 'node:fs'
+import {sendCard} from '../lib/oguri-ui.js'
+const handler=async(m,{conn,text,isROwner})=>{
+ if(!isROwner)return
+ // Deployments are explicit operator actions. Do not mutate running code or accept shell input.
+ const body=existsSync('./.git')?'Desde la terminal del servidor ejecuta ./oguricap.sh update para respaldar, comprobar y actualizar el repositorio.':'Este despliegue no contiene el repositorio Git. Actualiza la imagen desde el host con el procedimiento Docker documentado.'
+ return sendCard(conn,m,{title:'ACTUALIZACIÓN SEGURA',body,footer:'No se modificaron archivos ni se ejecutaron comandos.'})
 }
-const stdout = execSync('git pull' + (m.fromMe && text ? ' ' + text : ''));
-let messager = stdout.toString()
-if (messager.includes('❀ Ya está cargada la actualización.')) messager = '❀ Los datos ya están actualizados a la última versión.'
-if (messager.includes('ꕥ Actualizando.')) messager = '❀ Procesando, espere un momento mientras me actualizo.\n\n' + stdout.toString()
-await m.react('✔️')
-conn.reply(m.chat, messager, m)
-} catch { 
-try {
-const status = execSync('git status --porcelain')
-if (status.length > 0) {
-const conflictedFiles = status.toString().split('\n').filter(line => line.trim() !== '').map(line => {
-if (line.includes('.npm/') || line.includes('.cache/') || line.includes('tmp/') || line.includes('database.json') || line.includes('sessions/Principal/') || line.includes('npm-debug.log')) {
-return null
-}
-return '*→ ' + line.slice(3) + '*'}).filter(Boolean)
-if (conflictedFiles.length > 0) {
-const errorMessage = `\`⚠︎ No se pudo realizar la actualización:\`\n\n> *Se han encontrado cambios locales en los archivos del bot que entran en conflicto con las nuevas actualizaciones del repositorio.*\n\n${conflictedFiles.join('\n')}.`
-await conn.reply(m.chat, errorMessage, m)
-await m.react('✖️')
-}}} catch (error) {
-console.error(error)
-let errorMessage2 = '⚠︎ Ocurrió un error inesperado.'
-if (error.message) {
-errorMessage2 += '\n⚠︎ Mensaje de error: ' + error.message
-}
-await conn.reply(m.chat, errorMessage2, m)
-}}}
-
-handler.help = ['update']
-handler.tags = ['owner']
-handler.command = ['update', 'fix', 'actualizar']
-
+handler.help=['update']
+handler.tags=['owner']
+handler.rowner=true
+handler.command=['update','fix','actualizar']
 export default handler
