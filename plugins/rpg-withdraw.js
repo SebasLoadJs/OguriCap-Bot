@@ -1,27 +1,16 @@
-let handler = async (m, { args, usedPrefix, command }) => {
-if (!db.data.chats[m.chat].economy && m.isGroup) {
-return m.reply(`《✦》Los comandos de *Economía* están desactivados en este grupo.\n\nUn *administrador* puede activarlos con el comando:\n» *${usedPrefix}economy on*`)
+import { moveBalance, economyError } from '../lib/economy-engine.js'
+import { sendCard } from '../lib/oguri-ui.js'
+const handler = async (m, { conn, args = [], usedPrefix = '#' }) => {
+  const data=global.db?.data
+  if (!m.isGroup || !data?.chats?.[m.chat]?.economy) return m.reply(`ꕥ Economía desactivada. Un administrador puede activarla con ${usedPrefix}economy on.`)
+  const user=data.users?.[m.sender]
+  if (!args[0]) return sendCard(conn,m,{title:'BANCO OGURICAP',body:'Ingresa la cantidad que deseas retirar.',lines:[`✧ ${usedPrefix}retirar 25000`,`✧ ${usedPrefix}retirar all`]})
+  const result=moveBalance(user,'bank','coin',args[0])
+  if (!result.ok) return m.reply(economyError(result.reason))
+  return sendCard(conn,m,{title:'RETIRO COMPLETADO',body:`¥${result.amount.toLocaleString()} ${global.currency || 'monedas'}`,lines:[`✧ Cartera · ¥${user.coin.toLocaleString()}`,`✧ Banco · ¥${user.bank.toLocaleString()}`],footer:'OguriCap · Banco'})
 }
-let user = global.db.data.users[m.sender]
-if (!args[0]) return m.reply(`❀ Ingresa la cantidad de *${currency}* que deseas retirar.`)
-if (args[0] == 'all') {
-let count = parseInt(user.bank)
-user.bank -= count * 1
-user.coin += count * 1
-await m.reply(`❀ Retiraste *¥${count.toLocaleString()} ${currency}* del banco, ahora podras usarlo pero tambien podran robartelo.`)
-return !0
-}
-if (!Number(args[0])) return m.reply(`ꕥ Debes retirar una cantidad válida.\n > Ejemplo 1 » *${usedPrefix + command} ¥25000*\n> Ejemplo 2 » *${usedPrefix + command} all*`)
-let count = parseInt(args[0])
-if (!user.bank) return m.reply(`ꕥ No tienes suficientes *${currency}* en el Banco.`)
-if (user.bank < count) return m.reply(`ꕥ Solo tienes *¥${user.bank.toLocaleString()} ${currency}* en el Banco.`)
-user.bank -= count * 1
-user.coin += count * 1
-await m.reply(`❀ Retiraste *¥${count.toLocaleString()} ${currency}* del banco, ahora podras usarlo pero tambien podran robartelo.`)}
-
-handler.help = ['retirar']
-handler.tags = ['rpg']
-handler.command = ['withdraw', 'retirar', 'with']
-handler.group = true
-
+handler.help=['retirar']
+handler.tags=['rpg']
+handler.command=["withdraw","retirar","with"]
+handler.group=true
 export default handler
