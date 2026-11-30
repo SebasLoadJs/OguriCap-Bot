@@ -594,6 +594,10 @@ global.setMainAuthMethod = async function setMainAuthMethod(methodName, phoneNum
   global.panelPairingPhone = nextPhone
 
   if (shouldInvalidate) global.panelPairingCode = null
+  if (method === 'pairing') {
+    global.panelApiMainQr = null
+    global.panelAllowQr = false
+  }
 
   void persistMainWhatsappConfig((whatsapp) => {
     whatsapp.authMethod = method
@@ -948,7 +952,7 @@ global.handleMainBotBindingApiRoute = async function handleMainBotBindingApiRout
       json(res, 500, { error: 'DB no disponible' })
       return false
     }
-    if (typeof isOwnerOrAdmin === 'function' && !isOwnerOrAdmin(req, url, panelDb)) {
+    if (typeof isOwnerOrAdmin !== 'function' || !isOwnerOrAdmin(req, url, panelDb)) {
       json(res, 403, { error: 'Permisos insuficientes' })
       return false
     }
@@ -960,7 +964,6 @@ global.handleMainBotBindingApiRoute = async function handleMainBotBindingApiRout
     const connected = statusRaw === 'open'
     const connecting = statusRaw === 'connecting'
     const phone = global.conn?.user?.id || null
-    const qr = global.panelApiMainQr || null
     json(res, 200, {
       connected,
       isConnected: connected,
@@ -968,7 +971,6 @@ global.handleMainBotBindingApiRoute = async function handleMainBotBindingApiRout
       status: statusRaw,
       connectionStatus: statusRaw,
       phone,
-      qrCode: qr,
       uptime: formatUptime(process.uptime()),
       lastSeen: global.panelApiLastSeen || null,
       timestamp: new Date().toISOString(),
@@ -996,6 +998,8 @@ global.handleMainBotBindingApiRoute = async function handleMainBotBindingApiRout
   }
 
   if (isPath('/api/bot/qr', '/api/bot/main/qr') && httpMethod === 'GET') {
+    if (!requireAdminControl()) return true
+    res.setHeader('Cache-Control', 'no-store')
     const qrRaw = global.panelApiMainQr || null
     if (!qrRaw) {
       json(res, 200, { available: false, message: 'QR no disponible' })
@@ -1317,7 +1321,7 @@ async function connectionUpdate(update) {
   else if(connection==='open')sourceSocket.oguriDisconnectReason=undefined
 
   // Actualizar QR para el panel
-  if (qr && connection !== 'open' && connection !== 'close') {
+  if (qr && connection !== 'open' && connection !== 'close' && sourceSocket.oguriConnectionState !== 'open' && sourceSocket.oguriConnectionState !== 'close') {
     // Si el método es pairing, no guardar ni emitir QR para evitar bucles
     if ((global.panelAuthMethod || panelAuthMethod) === 'pairing') {
       console.log(chalk.yellow('⚠️  QR recibido pero método es pairing, ignorando...'))
@@ -1340,7 +1344,7 @@ async function connectionUpdate(update) {
     if (global.panelAllowQr) {
       try {
         const { emitBotQR } = await import('./services/socket-io.js')
-        if(isCurrent())emitBotQR(qr)
+        if(isCurrent() && global.panelAllowQr && global.panelApiMainQr === qr && (global.panelAuthMethod || panelAuthMethod) !== 'pairing')emitBotQR(qr)
       } catch {}
     }
     }
@@ -1353,6 +1357,7 @@ async function connectionUpdate(update) {
     global.panelApiLastSeen = new Date().toISOString()
     global.stopped = 'open'
     global.__mainReconnectAttempts = 0
+    global.panelApiMainQr = null
     // Ya no necesitamos mostrar QR cuando la conexión está abierta
     global.panelAllowQr = false
 
@@ -1439,6 +1444,7 @@ async function connectionUpdate(update) {
   
   if (connection === "close") {
     global.stopped = 'close'
+    global.panelApiMainQr = null
     // En desconexión, deshabilitar emisión automática de QR hasta que el panel lo pida de nuevo
     global.panelAllowQr = false
     // Emitir desconexión via Socket.IO
@@ -1567,6 +1573,7 @@ async function reloadHandlerInternal(restatConn) {
     }
 
     if(global.panelApiMainDisconnect||global.conn!==oldSocket)return false
+    global.panelApiMainQr = null
     oldSocket.ev.removeAllListeners()
     try{oldSocket.ws.close()}catch{}
     global.conn = makeWASocket(currentOptions, { chats: oldChats })
