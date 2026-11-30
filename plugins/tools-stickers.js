@@ -78,7 +78,7 @@ await conn.sendFile(m.chat, stiker, 'sticker.webp', '', m)
 await safeReact(m, '✔️')
 break
 }
-case 'take': case 'robar': case 'wm': {
+case 'take': case 'robarsticker': case 'wm': {
 if (!m.quoted) return m.reply(`❀ Responde a un sticker con el comando *${usedPrefix + command}* seguido del nuevo nombre.\n> Ejemplo: *${usedPrefix + command}* NuevoNombre`)
 await safeReact(m, '🕒')
 const stickerData = await m.quoted.download()
@@ -96,7 +96,7 @@ throw new Error('Sticker provider or conversion failed')
 }}
 
 handler.tags = ['sticker']
-handler.help = ['brat', 'bratv', 'emojimix', 'qc', 'take', 'robar', 'wm']
-handler.command = ['brat', 'bratv', 'emojimix', 'qc', 'take', 'robar', 'wm']
+handler.help = ['brat', 'bratv', 'emojimix', 'qc', 'take', 'robarsticker', 'wm']
+handler.command = ['brat', 'bratv', 'emojimix', 'qc', 'take', 'robarsticker', 'wm']
 
 export default handler

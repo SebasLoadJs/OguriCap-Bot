@@ -7,10 +7,10 @@ let handler = async (m, { conn, args }) => {
 try {
 let texto = await m.mentionedJid
 let userId = texto.length > 0 ? texto[0] : (m.quoted ? await m.quoted.sender : m.sender)
-let name = await (async () => global.db.data.users[userId].name || (async () => { try { const n = await conn.getName(userId); return typeof n === 'string' && n.trim() ? n : userId.split('@')[0] } catch { return userId.split('@')[0] } })())()
 if (!global.db.data.users) global.db.data.users = {}
 if (!global.db.data.characters) global.db.data.characters = {}
 if (!global.db.data.users[userId]) global.db.data.users[userId] = {}
+let name = await (async () => global.db.data.users[userId]?.name || (async () => { try { const n = await conn.getName(userId); return typeof n === 'string' && n.trim() ? n : userId.split('@')[0] } catch { return userId.split('@')[0] } })())()
 const user = global.db.data.users[userId]
 const cumpleanos = user.birth || 'Sin especificar :< (#setbirth)'
 const genero = user.genre || 'Sin especificar'

@@ -83,3 +83,14 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - PostgreSQL real efímero (`oguricap_phase3_ephemeral`, eliminado al finalizar): `Database.init()`, `write()`/`savePanel()` concurrentes, `Database.close()` y recarga verificados (`PG_REAL_INTEGRATION_OK`).
   - Auditoría lockfiles (`scripts/dependency-audit.mjs`): consistencia OK; producción raíz `0 critical / 9 high / 12 moderate`; producción panel `1 critical / 2 high / 4 moderate` (documentado en `docs/security-audit-phase3.md` como bloqueante de release).
 
+### Fase 4: Auditoría de comandos y funcionalidades (`VALIDADO` estáticamente y en pruebas unitarias; proveedores externos y live WhatsApp pendientes de ejecución controlada)
+- Skills aplicadas: `search-first`, `systematic-debugging`, `modern-javascript-patterns`, `test-driven-development`, `verification-before-completion`.
+- Cambios implementados:
+  1. **Auditoría automatizada de catálogo (`scripts/audit-plugins.mjs`, `docs/command-catalog-audit.md`):** inventario estático de los `170` archivos en `plugins/*.js` (`35 PASS`, `58 BLOCKED` por proveedor HTTP/`ffmpeg`, `77 NO TEST`, `0 FAIL`), detectando `0` imports relativos rotos, `0` expresiones con estado (`g`/`y`) y `1` colisión exacta de alias (`robar` entre `plugins/rpg-steal.js` y `plugins/tools-stickers.js`).
+  2. **Resolución de colisión y defecto en perfil (`plugins/tools-stickers.js`, `plugins/profile-profile.js`):** renombrado el alias colisionante `robar` de stickers a `robarsticker` (conservando `take` y `wm`), dejando `robar` exclusivamente en `plugins/rpg-steal.js`; corregida lectura `global.db.data.users[userId]?.name` antes de inicializar el usuario en `plugins/profile-profile.js`.
+  3. **Identidad internacional y LID (`lib/chat-targets.js`, `lib/simple.js`):** añadido `formatJidFallbackLabel` para formatear únicamente `@s.whatsapp.net` con `awesome-phonenumber` y nunca tratar `@lid` u otros JIDs como números telefónicos.
+- Verificación tras la última edición:
+  - `node scripts/audit-plugins.mjs`: exit `0` (`170` plugins, `0` colisiones, `0` imports rotos, `0` RegExp con estado).
+  - `node --check`: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **345 pruebas en 45 suites (343 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 4 nuevas pruebas en `test/command-audit.test.mjs`.
+
