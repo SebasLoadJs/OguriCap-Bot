@@ -19,6 +19,7 @@ import yargs from 'yargs'
 import { spawn, execSync } from 'child_process'
 import lodash from 'lodash'
 import { yukiJadiBot } from './plugins/sockets-serbot.js'
+import { subbotSessionLeases } from './lib/subbot-lifecycle.js'
 import chalk from 'chalk'
 import pino from 'pino'
 import Pino from 'pino'
@@ -1837,7 +1838,7 @@ if (global.yukiJadibts) {
           watchdogMissingSince.delete(base)
           continue
         }
-        if (activeBases.has(base)) {
+        if (activeBases.has(base) || subbotSessionLeases.has(botPath)) {
           watchdogMissingSince.delete(base)
           continue
         }
