@@ -154,7 +154,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
           onConnected: (phone) => emitSubbotConnected(code, phone),
         },
       }).then(qrData => {
-        if (!qrData?.success && qrData?.error !== 'timeout') {
+        if (!qrData?.success && !['timeout', 'session_busy'].includes(qrData?.error)) {
           markSubbotStartFailed(record, qrData?.error)
         } else if (qrData?.qr) {
           record.qr_data = qrData.qr
@@ -242,7 +242,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
           onConnected: (phone) => emitSubbotConnected(numero, phone),
         },
       }).then(result => {
-        if (!result?.success && result?.error !== 'timeout') {
+        if (!result?.success && !['timeout', 'session_busy'].includes(result?.error)) {
           markSubbotStartFailed(record, result?.error)
         } else if (result?.pairingCode) {
           record.pairingCode = result.pairingCode
@@ -320,7 +320,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
     const ownerEmail = resolveOwnerEmail(panelDb, ownerUsername)
     const subbotName = safeString(record?.custom_name || record?.nombre_whatsapp || code)
     const result = await deleteSubbotByCode(code, panelDb)
-    if (!result.success) return json(res, 404, result)
+    if (!result.success) return json(res, result.error === 'session_busy' ? 409 : 404, result)
     if (global.db?.write) await global.db.write()
     try { const { emitSubbotDeleted } = await import('../socket-io.js'); emitSubbotDeleted(code) } catch {}
     global.sendTemplateNotification?.('subbot_deleted', {
