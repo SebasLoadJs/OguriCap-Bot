@@ -1,5 +1,5 @@
 import {logEvent,connectedAccount} from '../lib/logger.js'
-import { connectionState } from '../lib/connection-health.js'
+import { connectionState, captureConnectionUpdates } from '../lib/connection-health.js'
 import { shouldExpireSubbotAuth, isCurrentSubbotOpen } from '../lib/subbot-lifecycle.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
@@ -460,7 +460,11 @@ export async function yukiJadiBot(options) {
         keepAliveIntervalMs: 30000,
         maxIdleTimeMs: 120000
       }
+      let handler = await import('../handler.js')
+      if (resolved) { msgRetryCache.close(); return }
       let sock = makeWASocket(connectionOptions)
+      let earlyEvents = captureConnectionUpdates(sock, {onError: error => console.error('[Subbot connection]', error?.name || 'Error')})
+      sock.ev.on('creds.update', saveCreds)
       // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
       sock.isSubBot = true
       sock.parentJid = conn?.user?.jid || null
@@ -983,7 +987,6 @@ export async function yukiJadiBot(options) {
         } catch { }
       }, 60000)
       maintenanceTimer.unref?.()
-      let handler = await import('../handler.js')
       let creloadHandler = async function (restatConn) {
         try {
           const Handler = await import(`../handler.js?update=${Date.now()}`).catch(console.error)
@@ -999,7 +1002,9 @@ export async function yukiJadiBot(options) {
           sock.ev.removeAllListeners()
           try { sock.ws.close() } catch { }
           pairingCodeRequested=false
+          earlyEvents?.discard()
           sock = makeWASocket(connectionOptions, { chats: oldChats })
+          earlyEvents = captureConnectionUpdates(sock, {onError: error => console.error('[Subbot connection]', error?.name || 'Error')})
           // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
           sock.isSubBot = true
           sock.parentJid = conn?.user?.jid || null
@@ -1023,8 +1028,12 @@ export async function yukiJadiBot(options) {
         }
         sock.ev.on("messages.upsert", sock.handler)
         sock.ev.on("connection.update", sock.connectionUpdate)
+        sock.ev.off('creds.update', saveCreds)
         sock.ev.on("creds.update", sock.credsUpdate)
         isInit = false
+        const captured = earlyEvents
+        earlyEvents = null
+        captured?.replay(sock.connectionUpdate)
         return true
       }
       await creloadHandler(false)
