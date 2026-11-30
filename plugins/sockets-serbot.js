@@ -1,6 +1,6 @@
 import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState, captureConnectionUpdates } from '../lib/connection-health.js'
-import { shouldExpireSubbotAuth, isCurrentSubbotOpen } from '../lib/subbot-lifecycle.js'
+import { shouldExpireSubbotAuth, isCurrentSubbotOpen, subbotSessionLeases } from '../lib/subbot-lifecycle.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
 
@@ -418,6 +418,11 @@ export async function yukiJadiBot(options) {
   }
   if (options.fromCommand && m?.isGroup) return { success: false, error: 'private_chat_required' }
   if (!fs.existsSync(pathYukiJadiBot)) fs.mkdirSync(pathYukiJadiBot, { recursive: true })
+  const releaseSession = subbotSessionLeases.acquire(pathYukiJadiBot)
+  if (!releaseSession) {
+    if (m?.chat) await conn.sendMessage(m.chat, { text: 'Ya hay una conexión o vinculación en curso para esta sesión.' }, { quoted: m }).catch(()=>{})
+    return { success: false, error: 'session_busy' }
+  }
   return await new Promise((resolve) => {
     void (async () => {
     let resolved = false
@@ -436,14 +441,16 @@ export async function yukiJadiBot(options) {
       const timeoutMs = Number(api.timeoutMs || 45000)
       if (Number.isFinite(timeoutMs) && timeoutMs > 0) requestTimer = setTimeout(() => resolveOnce({ success: false, error: 'timeout' }), timeoutMs)
     }
+    let disposeStartup = releaseSession
     try {
       // fetchLatestBaileysVersion del fork está roto (versión vieja → 405); usar resolver propio.
       let version = await getWAVersion()
       const msgRetry = (MessageRetryMap) => { }
       const msgRetryCache = new NodeCache()
+      disposeStartup = () => { msgRetryCache.close(); releaseSession() }
       try { fs.mkdirSync(pathYukiJadiBot, { recursive: true }) } catch { }
       const { state, saveState, saveCreds } = await useMultiFileAuthState(pathYukiJadiBot)
-      if (resolved) { msgRetryCache.close(); return }
+      if (resolved) { disposeStartup(); return }
       const connectionOptions = {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
@@ -461,10 +468,9 @@ export async function yukiJadiBot(options) {
         maxIdleTimeMs: 120000
       }
       let handler = await import('../handler.js')
-      if (resolved) { msgRetryCache.close(); return }
+      if (resolved) { disposeStartup(); return }
       let sock = makeWASocket(connectionOptions)
       let earlyEvents = captureConnectionUpdates(sock, {onError: error => console.error('[Subbot connection]', error?.name || 'Error')})
-      sock.ev.on('creds.update', saveCreds)
       // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
       sock.isSubBot = true
       sock.parentJid = conn?.user?.jid || null
@@ -483,11 +489,33 @@ export async function yukiJadiBot(options) {
       let cleanupTimer = null
       let maintenanceTimer = null
 
+      let credsTail = Promise.resolve()
+      const saveSessionCreds = (...args) => {
+        if (terminal) return Promise.resolve()
+        const task = credsTail.then(() => saveCreds(...args))
+        credsTail = task.catch(error => console.error('[Subbot credentials]', error?.name || 'Error'))
+        return credsTail
+      }
+      const releaseAfterWrites = () => { void credsTail.then(releaseSession) }
+      disposeStartup = () => {
+        terminal = true
+        clearTimeout(cleanupTimer)
+        clearInterval(maintenanceTimer)
+        clearReconnectTimer()
+        earlyEvents?.discard()
+        try { sock.ev.removeAllListeners() } catch {}
+        try { sock.ws?.close() } catch {}
+        removeSubbotConn(sock)
+        msgRetryCache.close()
+        releaseAfterWrites()
+      }
       const clearReconnectTimer = () => {
         if (!reconnectTimer) return
         clearTimeout(reconnectTimer)
         reconnectTimer = null
       }
+
+      sock.ev.on('creds.update', saveSessionCreds)
 
       const scheduleReconnect = (reasonCode) => {
         if (terminal || reconnectInProgress || reconnectTimer) return false
@@ -531,6 +559,7 @@ export async function yukiJadiBot(options) {
           if (rec) Object.assign(rec, { estado: 'inactivo', connected: false, isOnline: false,
             qr_data: null, pairingCode: null, last_disconnect_reason: 'authentication_timeout' })
           console.log('[SUBBOT] Authentication expired; session record preserved')
+          releaseAfterWrites()
           resolveOnce({ success: false, error: 'authentication_timeout' })
         }
       }, 180000)
@@ -1021,14 +1050,16 @@ export async function yukiJadiBot(options) {
           sock.ev.off('creds.update', sock.credsUpdate)
         }
         sock.handler = handler.handler.bind(sock)
-        sock.connectionUpdate = connectionUpdate.bind(sock)
-        sock.credsUpdate = async (...args) => {
-          try { fs.mkdirSync(resolvedSessionPath, { recursive: true }) } catch { }
-          try { return await saveCreds.call(sock, true, ...args) } catch { }
+        const source = sock
+        sock.connectionUpdate = update => {
+          void connectionUpdate.call(source, update).catch(error => console.error('[Subbot connection]', error?.name || 'Error')).finally(() => {
+            if (terminal) releaseAfterWrites()
+          })
         }
+        sock.credsUpdate = saveSessionCreds
         sock.ev.on("messages.upsert", sock.handler)
         sock.ev.on("connection.update", sock.connectionUpdate)
-        sock.ev.off('creds.update', saveCreds)
+        sock.ev.off('creds.update', saveSessionCreds)
         sock.ev.on("creds.update", sock.credsUpdate)
         isInit = false
         const captured = earlyEvents
@@ -1038,9 +1069,10 @@ export async function yukiJadiBot(options) {
       }
       await creloadHandler(false)
     } catch (e) {
+      disposeStartup()
       resolveOnce({ success: false, error: e?.message || String(e) })
     }
-    })().catch(error => resolve({ success: false, error: error?.name || 'startup_failed' }))
+    })().catch(error => { releaseSession(); resolve({ success: false, error: error?.name || 'startup_failed' }) })
   })
 }
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
