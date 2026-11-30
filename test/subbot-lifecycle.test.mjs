@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { markSubbotStartFailed } from '../lib/subbot-lifecycle.js'
+import { markSubbotStartFailed, shouldExpireSubbotAuth, isCurrentSubbotOpen } from '../lib/subbot-lifecycle.js'
 
 test('failed authentication keeps owner and session metadata while clearing temporary codes', () => {
   const record = { owner: 'owner', session_dir: '123', qr_data: 'qr', pairingCode: 'code', estado: 'pendiente' }
@@ -16,4 +16,25 @@ test('late startup failures do not overwrite a connected record or expose arbitr
   const record = {}
   markSubbotStartFailed(record, 'secret token in error')
   assert.equal(record.last_disconnect_reason, 'startup_failed')
+})
+
+ test('open WebSocket does not prevent expiration of unregistered authentication', () => {
+  const socket = { ws: { readyState: 1 }, oguriConnectionState: 'connecting', authState: { creds: { registered: false } } }
+  assert.equal(shouldExpireSubbotAuth(socket), true)
+  assert.equal(shouldExpireSubbotAuth(socket, { registered: true }), false)
+  socket.authState.creds.registered = true
+  assert.equal(shouldExpireSubbotAuth(socket), false)
+  socket.authState.creds.registered = false
+  socket.oguriConnectionState = 'open'
+  assert.equal(shouldExpireSubbotAuth(socket), false)
+  assert.equal(shouldExpireSubbotAuth(null), false)
+})
+
+test('stale and terminal open events cannot publish an active subbot', () => {
+  const source = { oguriConnectionState: 'open' }
+  assert.equal(isCurrentSubbotOpen(source, source), true)
+  assert.equal(isCurrentSubbotOpen(source, {}, false), false)
+  assert.equal(isCurrentSubbotOpen(source, source, true), false)
+  source.oguriConnectionState = 'close'
+  assert.equal(isCurrentSubbotOpen(source, source), false)
 })
