@@ -1,6 +1,6 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { pruneTemp } from './lib/temp-cleanup.js'
-import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState } from './lib/connection-health.js'
+import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
 process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
@@ -290,6 +290,7 @@ const connectionOptions = {
 }
 
 global.conn = makeWASocket(connectionOptions)
+let startupConnectionEvents = captureConnectionUpdates(global.conn, {onError: error => console.error('[Connection]', error?.name || 'Error')})
 
 // Inicializar jerarquía global de bots para el sistema antibot
 try {
@@ -1576,7 +1577,9 @@ async function reloadHandlerInternal(restatConn) {
     global.panelApiMainQr = null
     oldSocket.ev.removeAllListeners()
     try{oldSocket.ws.close()}catch{}
+    startupConnectionEvents?.discard()
     global.conn = makeWASocket(currentOptions, { chats: oldChats })
+    startupConnectionEvents = captureConnectionUpdates(global.conn, {onError: error => console.error('[Connection]', error?.name || 'Error')})
     global.stopped='connecting'
     isInit = true
   }
@@ -1605,14 +1608,19 @@ async function reloadHandlerInternal(restatConn) {
   
   
   global.conn.ev.on('messages.upsert', global.conn.handler)
+  global.conn.ev.on('connection.update', global.conn.connectionUpdate)
+  global.conn.ev.off('creds.update',saveCreds)
+  global.conn.ev.on('creds.update', global.conn.credsUpdate)
+  const early = startupConnectionEvents
+  startupConnectionEvents = null
+  // On-demand mode must not reactivate a socket before the operator requests auth.
+  if (!restatConn && shouldWaitForPanelAuthChoice) early?.discard()
+  else early?.replay(global.conn.connectionUpdate)
   try {
     const { createProviderMediaCaptureHandler } = await import('./lib/provider-media-capture.js')
     global.conn.providerMediaHandler = createProviderMediaCaptureHandler(global.conn)
     global.conn.ev.on('messages.upsert', global.conn.providerMediaHandler)
   } catch {}
-  global.conn.ev.on('connection.update', global.conn.connectionUpdate)
-  global.conn.ev.off('creds.update',saveCreds)
-  global.conn.ev.on('creds.update', global.conn.credsUpdate)
   isInit = false
   return true
 }
