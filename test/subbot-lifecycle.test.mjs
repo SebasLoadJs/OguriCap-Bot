@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { markSubbotStartFailed, shouldExpireSubbotAuth, isCurrentSubbotOpen } from '../lib/subbot-lifecycle.js'
+import { markSubbotStartFailed, shouldExpireSubbotAuth, isCurrentSubbotOpen, createSessionLeases } from '../lib/subbot-lifecycle.js'
 
 test('failed authentication keeps owner and session metadata while clearing temporary codes', () => {
   const record = { owner: 'owner', session_dir: '123', qr_data: 'qr', pairingCode: 'code', estado: 'pendiente' }
@@ -37,4 +37,29 @@ test('stale and terminal open events cannot publish an active subbot', () => {
   assert.equal(isCurrentSubbotOpen(source, source, true), false)
   source.oguriConnectionState = 'close'
   assert.equal(isCurrentSubbotOpen(source, source), false)
+})
+
+test('session lease rejects concurrent starts and stale release cannot unlock a new session', () => {
+  const leases = createSessionLeases(value => value.toLowerCase())
+  const first = leases.acquire('Session')
+  assert.equal(typeof first, 'function')
+  assert.equal(leases.has('SESSION'), true)
+  assert.equal(leases.acquire('SESSION'), null)
+  assert.equal(first(), true)
+  const next = leases.acquire('session')
+  assert.equal(first(), false)
+  assert.equal(leases.has('Session'), true)
+  assert.equal(next(), true)
+  assert.equal(leases.has('session'), false)
+})
+
+test('independent session directories have independent leases', () => {
+  const leases = createSessionLeases(value => value)
+  const a = leases.acquire('/sessions/a')
+  const b = leases.acquire('/sessions/b')
+  assert.equal(typeof a, 'function')
+  assert.equal(typeof b, 'function')
+  a()
+  assert.equal(leases.has('/sessions/b'), true)
+  b()
 })
