@@ -1,4 +1,5 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
+import { createShutdownCoordinator } from './src/bootstrap/shutdown.js'
 import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
@@ -19,7 +20,7 @@ import yargs from 'yargs'
 import { spawn, execSync } from 'child_process'
 import lodash from 'lodash'
 import { yukiJadiBot } from './plugins/sockets-serbot.js'
-import { subbotSessionLeases } from './lib/subbot-lifecycle.js'
+import { subbotSessionLeases, subbotShutdownRegistry } from './lib/subbot-lifecycle.js'
 import chalk from 'chalk'
 import pino from 'pino'
 import Pino from 'pino'
@@ -306,9 +307,11 @@ global.conn.ev.on("creds.update", saveCreds)
 // ============================================
 // INICIAR PANEL API
 // ============================================
+let stopPanelApiRef = null
 if (process.env.PANEL_API !== '0') {
   try {
-    const { startPanelApi } = await import('./services/api.js')
+    const { startPanelApi, stopPanelApi } = await import('./services/api.js')
+    stopPanelApiRef = stopPanelApi
     const apiPort = PORT
     await startPanelApi({ port: apiPort })
     
@@ -383,20 +386,25 @@ global.conn.isInit = false
 global.conn.well = false
 global.conn.logger.info(`[ ✿ ] H E C H O\n`)
 
+let dbSaveTimer = null
 if (!opts['test']) {
-  if (global.db) setInterval(async () => {
-    if (global.db.data) {
-      try {
-        await global.db.write()
-      } catch (err) {
-        console.error('[DB] write failed:', err?.message || err)
+  if (global.db) {
+    dbSaveTimer = setInterval(async () => {
+      if (global.__oguriShuttingDown) return
+      if (global.db.data) {
+        try {
+          await global.db.write()
+        } catch (err) {
+          console.error('[DB] write failed:', err?.message || err)
+        }
       }
-    }
-    if (opts['autocleartmp'] && (global.support || {}).find) {
-      const tmp = [os.tmpdir(), 'tmp', `${global.jadi}`]
-      tmp.forEach((filename) => cp.spawn('find', [filename, '-amin', '3', '-type', 'f', '-delete']))
-    }
-  }, 5 * 60 * 1000)
+      if (opts['autocleartmp'] && (global.support || {}).find) {
+        const tmp = [os.tmpdir(), 'tmp', `${global.jadi}`]
+        tmp.forEach((filename) => cp.spawn('find', [filename, '-amin', '3', '-type', 'f', '-delete']))
+      }
+    }, 5 * 60 * 1000)
+    dbSaveTimer.unref?.()
+  }
 }
 
 // ============================================
@@ -1316,7 +1324,7 @@ const runMainReconnect = createReconnectGate()
 const mainConnectionRevision=createConnectionRevision()
 async function connectionUpdate(update) {
   const sourceSocket = this
-  if (sourceSocket !== global.conn || global.panelApiMainDisconnect) return
+  if (sourceSocket !== global.conn || global.panelApiMainDisconnect || global.__oguriShuttingDown) return
   const { connection, lastDisconnect, isNewLogin, qr } = update
   const revision=mainConnectionRevision(sourceSocket,connection)
   const isCurrent=()=>sourceSocket===global.conn&&!global.panelApiMainDisconnect&&revision()
@@ -1542,8 +1550,9 @@ let handler = await import('./handler.js')
 // ============================================
 let reloadTail=Promise.resolve()
 global.reloadHandler = function(restatConn){
+ if (global.__oguriShuttingDown) return Promise.resolve(false)
  const source=global.conn
- const task=reloadTail.then(()=>restatConn&&(source!==global.conn||global.panelApiMainDisconnect)?false:reloadHandlerInternal(restatConn))
+ const task=reloadTail.then(()=>global.__oguriShuttingDown||(restatConn&&(source!==global.conn||global.panelApiMainDisconnect))?false:reloadHandlerInternal(restatConn))
  reloadTail=task.catch(()=>{})
  return task
 }
@@ -1828,7 +1837,8 @@ if (global.yukiJadibts) {
   const watchdogMissingSince = new Map()
   const watchdogLastRevival = new Map()
 
-  setInterval(() => {
+  global.__oguriWatchdogTimer = setInterval(() => {
+    if (global.__oguriShuttingDown) return
     try {
       if (!existsSync(global.rutaJadiBot)) return
       const activeBases = new Set(
@@ -1891,6 +1901,7 @@ if(pluginSummary.failed)console.warn('[Plugins] '+pluginSummary.failed+' archivo
 global.reload=(_event,filename)=>registry.reload(filename)
 Object.freeze(global.reload)
 const pluginWatcher=watch(pluginFolder,(_event,filename)=>{
+ if (global.__oguriShuttingDown) return
  void global.reload(_event,filename).catch(error=>console.error('[Plugins] Error de recarga',error?.message||'Error'))
 })
 pluginWatcher.on('error',error=>console.error('[Plugins] Monitor de archivos detenido',error?.message||'Error'))
@@ -1983,10 +1994,12 @@ async function joinChannels(sock) {
 // ============================================
 console.log(chalk.cyan('🚀 Inicializando sistemas avanzados...'))
 
+let realTimeDataRef = null
 try {
   console.log(chalk.cyan('🔧 Iniciando sistemas básicos...'))
   
   const { default: realTimeData } = await import('./services/real-time-data.js')
+  realTimeDataRef = realTimeData
   if (!realTimeData.isRunning) {
     realTimeData.start()
     console.log(chalk.green('✅ Sistema de Datos en Tiempo Real iniciado'))
@@ -2001,15 +2014,72 @@ try {
 // ============================================
 // MANEJO DE SEÑALES DEL SISTEMA
 // ============================================
-process.on('SIGINT', async () => {
-  console.log(chalk.yellow('\n🛑 Recibida señal SIGINT, cerrando sistemas...'))
-  process.exit(0)
+const shutdownCoordinator = createShutdownCoordinator({
+  steps: [
+    {
+      name: 'gate',
+      run: () => {
+        global.__oguriShuttingDown = true
+        global.panelApiMainDisconnect = true
+        global.stopped = 'close'
+        if (global.conn) global.conn.oguriConnectionState = 'close'
+        global.panelAllowQr = false
+      },
+    },
+    {
+      name: 'timers',
+      run: () => {
+        if (dbSaveTimer) {
+          clearInterval(dbSaveTimer)
+          dbSaveTimer = null
+        }
+        if (global.__oguriWatchdogTimer) {
+          clearInterval(global.__oguriWatchdogTimer)
+          global.__oguriWatchdogTimer = null
+        }
+        clearInterval(cleanupTimer)
+        try { pluginWatcher?.close?.() } catch {}
+        try { realTimeDataRef?.stop?.() } catch {}
+      },
+    },
+    {
+      name: 'sockets',
+      run: async () => {
+        // Close transports cleanly without calling logout() so WhatsApp sessions stay valid across restarts.
+        try { startupConnectionEvents?.discard?.() } catch {}
+        try { global.conn?.ev?.removeAllListeners?.() } catch {}
+        try { global.conn?.ws?.close?.() } catch {}
+        await subbotShutdownRegistry.disposeAll()
+      },
+    },
+    {
+      name: 'http',
+      run: async () => {
+        if (typeof stopPanelApiRef === 'function') {
+          await stopPanelApiRef()
+        }
+      },
+    },
+    {
+      name: 'database',
+      run: async () => {
+        if (global.db?.data && typeof global.db.write === 'function') {
+          await global.db.write()
+        }
+        if (typeof global.db?.close === 'function') {
+          await global.db.close()
+        }
+      },
+    },
+  ],
 })
 
-process.on('SIGTERM', async () => {
-  console.log(chalk.yellow('\n🛑 Recibida señal SIGTERM, cerrando sistemas...'))
-  process.exit(0)
-})
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    console.log(chalk.yellow(`\n🛑 Recibida señal ${sig}, iniciando cierre ordenado...`))
+    void shutdownCoordinator.shutdown(sig)
+  })
+}
 
 process.on('uncaughtException', (error) => {
   console.error(chalk.red('💥 Error no capturado:'), error)

@@ -1,6 +1,6 @@
 import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState, captureConnectionUpdates } from '../lib/connection-health.js'
-import { shouldExpireSubbotAuth, isCurrentSubbotOpen, subbotSessionLeases } from '../lib/subbot-lifecycle.js'
+import { shouldExpireSubbotAuth, isCurrentSubbotOpen, subbotSessionLeases, subbotShutdownRegistry } from '../lib/subbot-lifecycle.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
 
@@ -417,6 +417,7 @@ export async function yukiJadiBot(options) {
     return { success: false, error: 'invalid_link_arguments' }
   }
   if (options.fromCommand && m?.isGroup) return { success: false, error: 'private_chat_required' }
+  if (global.__oguriShuttingDown) return { success: false, error: 'shutting_down' }
   if (!fs.existsSync(pathYukiJadiBot)) fs.mkdirSync(pathYukiJadiBot, { recursive: true })
   const releaseSession = subbotSessionLeases.acquire(pathYukiJadiBot)
   if (!releaseSession) {
@@ -441,16 +442,19 @@ export async function yukiJadiBot(options) {
       const timeoutMs = Number(api.timeoutMs || 45000)
       if (Number.isFinite(timeoutMs) && timeoutMs > 0) requestTimer = setTimeout(() => resolveOnce({ success: false, error: 'timeout' }), timeoutMs)
     }
-    let disposeStartup = releaseSession
+    let unregisterShutdown = () => {}
+    let disposeStartup = () => { unregisterShutdown(); releaseSession() }
+    unregisterShutdown = subbotShutdownRegistry.register(() => disposeStartup())
     try {
       // fetchLatestBaileysVersion del fork está roto (versión vieja → 405); usar resolver propio.
       let version = await getWAVersion()
+      if (global.__oguriShuttingDown) { disposeStartup(); resolveOnce({ success: false, error: 'shutting_down' }); return }
       const msgRetry = (MessageRetryMap) => { }
       const msgRetryCache = new NodeCache()
-      disposeStartup = () => { msgRetryCache.close(); releaseSession() }
+      disposeStartup = () => { unregisterShutdown(); msgRetryCache.close(); releaseSession() }
       try { fs.mkdirSync(pathYukiJadiBot, { recursive: true }) } catch { }
       const { state, saveState, saveCreds } = await useMultiFileAuthState(pathYukiJadiBot)
-      if (resolved) { disposeStartup(); return }
+      if (resolved || global.__oguriShuttingDown) { disposeStartup(); resolveOnce({ success: false, error: 'shutting_down' }); return }
       const connectionOptions = {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
@@ -496,7 +500,10 @@ export async function yukiJadiBot(options) {
         credsTail = task.catch(error => console.error('[Subbot credentials]', error?.name || 'Error'))
         return credsTail
       }
-      const releaseAfterWrites = () => credsTail.then(releaseSession)
+      const releaseAfterWrites = () => credsTail.then(() => {
+        unregisterShutdown()
+        return releaseSession()
+      })
       disposeStartup = () => {
         terminal = true
         clearTimeout(cleanupTimer)
@@ -520,7 +527,7 @@ export async function yukiJadiBot(options) {
       sock.ev.on('creds.update', saveSessionCreds)
 
       const scheduleReconnect = (reasonCode) => {
-        if (terminal || reconnectInProgress || reconnectTimer) return false
+        if (terminal || global.__oguriShuttingDown || reconnectInProgress || reconnectTimer) return false
         const sourceSocket = sock
 
         const normalized = Number(reasonCode)
@@ -1087,7 +1094,7 @@ export async function yukiJadiBot(options) {
       resolveOnce({ success: false, error: e?.message || String(e) })
       disposeStartup()
     }
-    })().catch(error => { releaseSession(); resolve({ success: false, error: error?.name || 'startup_failed' }) })
+    })().catch(error => { unregisterShutdown(); releaseSession(); resolve({ success: false, error: error?.name || 'startup_failed' }) })
   })
 }
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))

@@ -957,14 +957,4 @@ class RealTimeDataManager {
 const realTimeData = new RealTimeDataManager()
 realTimeData.start()
 
-process.on('SIGINT', () => {
-  realTimeData.stop()
-  process.exit(0)
-})
-
-process.on('SIGTERM', () => {
-  realTimeData.stop()
-  process.exit(0)
-})
-
 export default realTimeData

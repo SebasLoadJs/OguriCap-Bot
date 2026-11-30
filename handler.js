@@ -27,6 +27,7 @@ const getDayKey = (d = new Date()) => new Date(d).toISOString().slice(0, 10)
 // Canal gate/verificacion removido
 
 export async function handler(chatUpdate) {
+  if (global.__oguriShuttingDown) return
   this.msgqueque = this.msgqueque || []
   this.uptime = this.uptime || Date.now()
   if (!Array.isArray(chatUpdate?.messages) || !chatUpdate.messages.length) return

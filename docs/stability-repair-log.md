@@ -58,3 +58,14 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `npm test`: exit `0`, **328 pruebas en 45 suites (326 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo nuevas regresiones TDD en `test/subbot-lifecycle.test.mjs`.
 - Límite conocido documentado: `subbotSessionLeases` es por diseño un bloqueo dentro de un único proceso Node (`process-local`). No protege múltiples procesos compartiendo el mismo directorio `Sessions/SubBot` sin bloqueo entre procesos o prohibición operativa de multi-instancia sobre el mismo directorio.
 
+### Fase 2: Cierre ordenado y ciclo de vida (`VALIDADO` en pruebas unitarias; pendiente prueba de señal en proceso/contenedor vivo)
+- Skills aplicadas: `nodejs-backend-patterns`, `modern-javascript-patterns`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`.
+- Cambios implementados:
+  1. **Coordinador de cierre acotado e idempotente (`src/bootstrap/shutdown.js`):** ejecuta fases en orden (`gate` → `timers` → `sockets` → `http` → `database`), respeta timeout configurable por `SHUTDOWN_TIMEOUT_MS` (rango `1000..120000` ms, por defecto `15000` ms), sanitiza logs de error y devuelve código `1` ante fallos o timeout.
+  2. **Bloqueo de nuevo trabajo y drenaje de temporizadores/servidores (`index.js`, `handler.js`, `services/api.js`, `services/real-time-data.js`):** `global.__oguriShuttingDown` bloquea nuevos mensajes, recargas, reconexiones, watchdog y escrituras HTTP (`503`); se eliminaron los `process.on('SIGINT'/'SIGTERM')` con `process.exit(0)` inmediato de `services/real-time-data.js`; `stopPanelApi()` limpia timers periódicos, detiene monitor de recursos/cron activos y cierra Socket.IO y el servidor HTTP.
+  3. **Cierre limpio de sockets y base de datos (`lib/subbot-lifecycle.js`, `plugins/sockets-serbot.js`, `lib/database.js`):** `subbotShutdownRegistry` drena escrituras de credenciales y cierra sockets principales/subbots sin ejecutar `logout()` (preservando las sesiones); `Database.close()` vacía escrituras debounced pendientes, espera la cola de escritura y cierra el pool PostgreSQL de forma idempotente.
+- Verificación tras la última edición:
+  - `node --check src/bootstrap/shutdown.js` y chequeo de sintaxis de todo el repo JS: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **335 pruebas en 45 suites (333 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 7 nuevas pruebas en `test/shutdown-coordinator.test.mjs`.
+- Pendiente de integración: prueba de reinicio real con proceso/contenedor y PostgreSQL real con sesión preservada (Fase 8 / entorno con DB y contenedor).
+

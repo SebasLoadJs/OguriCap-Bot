@@ -76,7 +76,9 @@ async function initSystems() {
     global.db.data.logs = logs
     global.db.write?.().catch(() => {})
   }
-  setInterval(rotateLogs, 60 * 60 * 1000).unref?.() // every hour
+  if (logRotateTimer) clearInterval(logRotateTimer)
+  logRotateTimer = setInterval(rotateLogs, 60 * 60 * 1000) // every hour
+  logRotateTimer.unref?.()
   rotateLogs()
 }
 
@@ -175,6 +177,59 @@ async function serveStatic(req,res,pathname) {
 
 // ─── Servidor ─────────────────────────────────────────────────────────────────
 let panelServer = null
+let panelIo = null
+let logRotateTimer = null
+const periodicTimers = new Set()
+
+function trackTimer(handle) {
+  if (handle) periodicTimers.add(handle)
+  return handle
+}
+
+export async function stopPanelApi() {
+  if (logRotateTimer) {
+    clearInterval(logRotateTimer)
+    logRotateTimer = null
+  }
+  for (const timer of periodicTimers) {
+    clearTimeout(timer)
+    clearInterval(timer)
+  }
+  periodicTimers.clear()
+
+  try {
+    const resourceMonitor = (await import('./resource-monitor.js')).default
+    if (resourceMonitor?.isMonitoring && typeof resourceMonitor.stopMonitoring === 'function') {
+      resourceMonitor.stopMonitoring()
+    }
+  } catch {}
+
+  try {
+    if (taskScheduler?.cronJobs && typeof taskScheduler.cronJobs.values === 'function') {
+      for (const job of taskScheduler.cronJobs.values()) {
+        try { job?.stop?.() } catch {}
+      }
+      taskScheduler.cronJobs.clear()
+    }
+  } catch {}
+
+  if (panelIo) {
+    const ioToClose = panelIo
+    panelIo = null
+    if (global.io === ioToClose) global.io = null
+    await new Promise((resolve) => {
+      try { ioToClose.close(() => resolve()) } catch { resolve() }
+    })
+  }
+
+  if (panelServer) {
+    const serverToClose = panelServer
+    panelServer = null
+    await new Promise((resolve) => {
+      try { serverToClose.close(() => resolve()) } catch { resolve() }
+    })
+  }
+}
 
 export async function startPanelApi({ port, host } = {}) {
   if (panelServer) return panelServer
@@ -191,6 +246,10 @@ export async function startPanelApi({ port, host } = {}) {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
       const pathname = url.pathname
       const method = req.method.toUpperCase()
+
+      if (global.__oguriShuttingDown && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+        return json(res, 503, { error: 'Servicio en cierre ordenado' })
+      }
 
       // Archivos estáticos
       if (method === 'GET' && (pathname.startsWith('/media/') || pathname.startsWith('/library/'))) {
@@ -283,6 +342,7 @@ export async function startPanelApi({ port, host } = {}) {
   // Socket.IO
   const { initSocketIO, connectEventBusToSocket } = await import('./socket-io.js')
   const io = initSocketIO(panelServer)
+  panelIo = io
   global.io = io
   
   // Conectar Event Bus con Socket.IO para eventos en tiempo real
@@ -298,8 +358,10 @@ export async function startPanelApi({ port, host } = {}) {
 // ─── Tareas periódicas ────────────────────────────────────────────────────────
 function startPeriodicTasks(io) {
   // Stats cada 30s
-  setTimeout(() => {
-    setInterval(() => {
+  trackTimer(setTimeout(() => {
+    if (global.__oguriShuttingDown) return
+    trackTimer(setInterval(() => {
+      if (global.__oguriShuttingDown) return
       try {
         const panelDb = ensurePanelDb()
         if (!panelDb || !io?.engine?.clientsCount) return
@@ -322,21 +384,23 @@ function startPeriodicTasks(io) {
           global._lastStats = stats; global._lastStatsAt = Date.now()
         }
       } catch {}
-    }, 30000)
-  }, 5000)
+    }, 30000))
+  }, 5000))
 
   // Limpieza de notificaciones cada 6h
-  setTimeout(async () => {
+  trackTimer(setTimeout(async () => {
+    if (global.__oguriShuttingDown) return
     try {
       const { performNotificationMaintenance } = await import('./notification-cleanup.js')
-      const run = () => { try { const db = ensurePanelDb(); if (db) performNotificationMaintenance(db) } catch {} }
+      const run = () => { try { if (global.__oguriShuttingDown) return; const db = ensurePanelDb(); if (db) performNotificationMaintenance(db) } catch {} }
       run()
-      setInterval(run, 6 * 60 * 60 * 1000)
+      trackTimer(setInterval(run, 6 * 60 * 60 * 1000))
     } catch {}
-  }, 60000)
+  }, 60000))
 
   // Limpieza de subbots sin sesión válida en disco al arrancar (30s delay para que la DB esté lista)
-  setTimeout(async () => {
+  trackTimer(setTimeout(async () => {
+    if (global.__oguriShuttingDown) return
     try {
       const db = ensurePanelDb()
       if (!db) return
@@ -353,5 +417,5 @@ function startPeriodicTasks(io) {
         }
       }
     } catch {}
-  }, 30000)
+  }, 30000))
 }
