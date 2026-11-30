@@ -21,6 +21,9 @@ export async function handleResources({ req, res, url }) {
 
   // ── /api/resources/stats ──────────────────────────────────────────────────
   if (pathname === '/api/resources/stats' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     const stats = await rm?.getStats?.() || rm?.getCurrentStats?.() || {}
     return json(res, 200, stats)
@@ -28,12 +31,18 @@ export async function handleResources({ req, res, url }) {
 
   // ── /api/resources/history ────────────────────────────────────────────────
   if (pathname === '/api/resources/history' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     return json(res, 200, { history: rm?.getHistory?.() || [] })
   }
 
   // ── /api/resources/start ──────────────────────────────────────────────────
   if (pathname === '/api/resources/start' && method === 'POST') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     rm?.start?.()
     return json(res, 200, { success: true })
@@ -41,6 +50,9 @@ export async function handleResources({ req, res, url }) {
 
   // ── /api/resources/stop ───────────────────────────────────────────────────
   if (pathname === '/api/resources/stop' && method === 'POST') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     rm?.stop?.()
     return json(res, 200, { success: true })
@@ -50,6 +62,7 @@ export async function handleResources({ req, res, url }) {
   if (pathname === '/api/resources/thresholds' && method === 'PUT') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     const rm = await getResourceMonitor()
     rm?.setThresholds?.(body)
@@ -60,6 +73,7 @@ export async function handleResources({ req, res, url }) {
   if (pathname === '/api/resources/export' && method === 'GET') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     const data = rm?.getHistory?.() || []
     res.statusCode = 200
@@ -73,6 +87,7 @@ export async function handleResources({ req, res, url }) {
   if (pathname === '/api/resources/clear-history' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const rm = await getResourceMonitor()
     rm?.clearHistory?.()
     return json(res, 200, { success: true })

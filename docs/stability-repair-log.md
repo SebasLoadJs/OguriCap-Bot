@@ -69,3 +69,17 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `npm test`: exit `0`, **335 pruebas en 45 suites (333 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 7 nuevas pruebas en `test/shutdown-coordinator.test.mjs`.
 - Pendiente de integración: prueba de reinicio real con proceso/contenedor y PostgreSQL real con sesión preservada (Fase 8 / entorno con DB y contenedor).
 
+### Fase 3: Seguridad, datos y dependencias (`VALIDADO` en rutas/entradas y PostgreSQL efímero; bloqueantes de dependencias documentados)
+- Skills aplicadas: `security-review`, `auth-implementation-patterns`, `supabase-postgres-best-practices`, `dependency-upgrade`, `test-driven-development`, `verification-before-completion`.
+- Correcciones de autorización y validación implementadas:
+  1. `services/routes/alerts.js`: autenticación JWT + rol admin en todas las rutas `/api/alerts*`, reemplazo de `readBody` sin límite por `readJson` (`413`), y lista blanca `RULE_ALLOWED_FIELDS`.
+  2. `services/routes/resources.js`: autenticación JWT + rol admin en los 7 endpoints (`/api/resources/stats`, `history`, `start`, `stop`, `thresholds`, `export`, `clear-history`).
+  3. `services/routes/broadcast.js`: autenticación JWT + rol admin en `/api/email/verify` y `/api/email/preview` (`GET`/`POST`), y escape HTML en el contenido previsualizado.
+  4. `services/routes/bot.js`, `services/routes/logs.js`, `services/routes/grupos.js`, `services/routes/support.js`: rol admin en `POST /api/bot/global-off-message`, `PUT /api/logs/config`, mutaciones `/api/grupos*` (con `GROUP_ALLOWED_FIELDS`) y `/api/custom-commands*`; autenticación JWT en lecturas `/api/grupos*`.
+  5. `lib/converter.js`: validación estricta de extensiones (`^[a-z0-9]{1,10}$`), flags `-nostdin -protocol_whitelist file,pipe` y timeout de `60s` para `ffmpeg`.
+- Verificación tras la última edición:
+  - `node --check`: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **341 pruebas en 45 suites (339 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 6 regresiones en `test/security-phase3.test.mjs`.
+  - PostgreSQL real efímero (`oguricap_phase3_ephemeral`, eliminado al finalizar): `Database.init()`, `write()`/`savePanel()` concurrentes, `Database.close()` y recarga verificados (`PG_REAL_INTEGRATION_OK`).
+  - Auditoría lockfiles (`scripts/dependency-audit.mjs`): consistencia OK; producción raíz `0 critical / 9 high / 12 moderate`; producción panel `1 critical / 2 high / 4 moderate` (documentado en `docs/security-audit-phase3.md` como bloqueante de release).
+

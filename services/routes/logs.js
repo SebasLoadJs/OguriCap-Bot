@@ -110,8 +110,13 @@ export async function handleLogs({ req, res, url }) {
 
   // ── /api/logs/config ──────────────────────────────────────────────────────
   if (pathname === '/api/logs/config') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
     if (method === 'GET') return json(res, 200, { level: 'info', maxSize: 1000 })
-    if (method === 'PUT') return json(res, 200, { success: true })
+    if (method === 'PUT') {
+      if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
+      return json(res, 200, { success: true })
+    }
   }
 
   // ── /api/audit/logs ───────────────────────────────────────────────────────

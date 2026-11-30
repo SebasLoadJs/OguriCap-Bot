@@ -355,6 +355,7 @@ export async function handleSupport({ req, res, url, panelDb }) {
     const cmds = panelDb?.customCommands || {}
     if (method === 'GET') return json(res, 200, { commands: Object.values(cmds) })
     if (method === 'POST') {
+      if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
       const body = await readJson(req)
       const name = safeString(body?.name || '').trim()
       if (!name) return json(res, 400, { error: 'name es requerido' })
@@ -368,6 +369,7 @@ export async function handleSupport({ req, res, url, panelDb }) {
   if (pathname === '/api/custom-commands/test' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     return json(res, 200, { success: true, output: safeString(body?.response || '') })
   }

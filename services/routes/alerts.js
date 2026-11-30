@@ -1,11 +1,20 @@
 /**
  * routes/alerts.js — /api/alerts
  */
-import { json } from '../middleware/core.js'
+import { json, readJson, getJwtAuth, safeString } from '../middleware/core.js'
+
+const isAdmin = (user) => ['owner', 'admin', 'administrador'].includes(safeString(user?.rol || '').toLowerCase())
+const RULE_ALLOWED_FIELDS = new Set(['name', 'description', 'metric', 'threshold', 'operator', 'enabled', 'severity', 'cooldown', 'channels'])
 
 export async function handleAlerts({ req, res, url, alertSystem }) {
   const method  = req.method.toUpperCase()
   const { pathname } = url
+
+  if (!pathname.startsWith('/api/alerts')) return null
+
+  const auth = await getJwtAuth(req)
+  if (!auth.ok) return json(res, auth.status, { error: auth.error })
+  if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
 
   // GET /api/alerts — lista todas las alertas
   if (method === 'GET' && pathname === '/api/alerts') {
@@ -30,10 +39,12 @@ export async function handleAlerts({ req, res, url, alertSystem }) {
   // POST /api/alerts/rules — crear nueva regla
   if (method === 'POST' && pathname === '/api/alerts/rules') {
     try {
-      const body = await readBody(req)
+      const body = await readJson(req)
       const rule = alertSystem.createRule?.(body)
       return json(res, 201, { rule })
     } catch (err) {
+      if (err?.code === 'LIMIT_BODY') return json(res, 413, { error: 'Solicitud demasiado grande' })
+      if (err?.code === 'INVALID_JSON') return json(res, 400, { error: 'JSON inválido' })
       return json(res, 400, { error: 'Error creando regla' })
     }
   }
@@ -43,7 +54,7 @@ export async function handleAlerts({ req, res, url, alertSystem }) {
   if (method === 'POST' && ackMatch) {
     try {
       const alertId = decodeURIComponent(ackMatch[1])
-      await alertSystem.acknowledgeAlert?.(alertId, 'panel')
+      await alertSystem.acknowledgeAlert?.(alertId, safeString(auth.user?.username || 'panel'))
       return json(res, 200, { ok: true })
     } catch (err) {
       return json(res, 404, { error: 'Alerta no encontrada' })
@@ -67,13 +78,17 @@ export async function handleAlerts({ req, res, url, alertSystem }) {
   if (method === 'PATCH' && ruleUpdateMatch) {
     try {
       const ruleId = decodeURIComponent(ruleUpdateMatch[1])
-      const body  = await readBody(req)
+      const body  = await readJson(req)
       const rules = alertSystem.rules
       if (!rules?.has?.(ruleId)) return json(res, 404, { error: 'Regla no encontrada' })
       const rule = rules.get(ruleId)
-      Object.assign(rule, body)
+      for (const [k, v] of Object.entries(body || {})) {
+        if (RULE_ALLOWED_FIELDS.has(k)) rule[k] = v
+      }
       return json(res, 200, { rule })
     } catch (err) {
+      if (err?.code === 'LIMIT_BODY') return json(res, 413, { error: 'Solicitud demasiado grande' })
+      if (err?.code === 'INVALID_JSON') return json(res, 400, { error: 'JSON inválido' })
       return json(res, 500, { error: 'Error actualizando regla' })
     }
   }
@@ -83,26 +98,16 @@ export async function handleAlerts({ req, res, url, alertSystem }) {
   if (method === 'POST' && suppressMatch) {
     try {
       const ruleId  = decodeURIComponent(suppressMatch[1])
-      const body    = await readBody(req)
-      const duration = Number(body.duration) || 3600
+      const body    = await readJson(req)
+      const duration = Math.min(Math.max(Number(body?.duration) || 3600, 1), 86400 * 7)
       alertSystem.suppressRule?.(ruleId, duration)
       return json(res, 200, { ok: true, suppressedFor: duration })
     } catch (err) {
+      if (err?.code === 'LIMIT_BODY') return json(res, 413, { error: 'Solicitud demasiado grande' })
+      if (err?.code === 'INVALID_JSON') return json(res, 400, { error: 'JSON inválido' })
       return json(res, 404, { error: 'Regla no encontrada' })
     }
   }
 
   return null
-}
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let data = ''
-    req.on('data', chunk => { data += chunk })
-    req.on('end', () => {
-      try { resolve(data ? JSON.parse(data) : {}) }
-      catch { resolve({}) }
-    })
-    req.on('error', reject)
-  })
 }

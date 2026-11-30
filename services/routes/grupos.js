@@ -7,6 +7,8 @@ import { classifyChatTarget, getTargetJid } from '../../lib/chat-targets.js'
 
 const cache = { grupos: null, at: 0 }
 const CACHE_TTL = 30_000
+const isAdmin = (user) => ['owner', 'admin', 'administrador'].includes(safeString(user?.rol || '').toLowerCase())
+const GROUP_ALLOWED_FIELDS = new Set(['nombre', 'bot_enabled', 'welcome', 'bye', 'antilink', 'antispam', 'detect', 'modohorny', 'modoadmin', 'nsfw'])
 
 export async function handleGrupos({ req, res, url, panelDb }) {
   const pathname = url.pathname
@@ -14,6 +16,8 @@ export async function handleGrupos({ req, res, url, panelDb }) {
 
   // ── GET /api/grupos ───────────────────────────────────────────────────────
   if (pathname === '/api/grupos' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
     const now = Date.now()
     if (!cache.grupos || now - cache.at > CACHE_TTL) {
       cache.grupos = Object.values(panelDb?.groups || {})
@@ -35,6 +39,7 @@ export async function handleGrupos({ req, res, url, panelDb }) {
   if (pathname === '/api/grupos' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const body = await readJson(req)
     const { wa_jid, nombre, bot_enabled } = body || {}
     if (!wa_jid) return json(res, 400, { error: 'wa_jid es requerido' })
@@ -48,12 +53,17 @@ export async function handleGrupos({ req, res, url, panelDb }) {
 
   // ── GET /api/grupos/available ─────────────────────────────────────────────
   if (pathname === '/api/grupos/available' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
     const grupos = Object.values(panelDb?.groups || {}).filter(g => g?.bot_enabled !== false)
     return json(res, 200, { grupos, total: grupos.length })
   }
 
   // ── GET /api/grupos/broadcast-targets ────────────────────────────────────
   if (pathname === '/api/grupos/broadcast-targets' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const grupos = Object.values(panelDb?.groups || {})
     const targets = grupos.map(g => {
       const jid = getTargetJid(g)
@@ -75,6 +85,8 @@ export async function handleGrupos({ req, res, url, panelDb }) {
 
   // ── GET /api/grupos/stats ─────────────────────────────────────────────────
   if (pathname === '/api/grupos/stats' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
     const grupos = Object.values(panelDb?.groups || {})
     const todayKey = new Date().toISOString().slice(0, 10)
     // Count messages per group from today's logs
@@ -106,6 +118,7 @@ export async function handleGrupos({ req, res, url, panelDb }) {
   if (pathname === '/api/grupos/sync' && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     
     const { emitGroupSyncStart, emitGroupSyncComplete, emitGroupSyncError, emitGroupUpdated } = await import('../event-bus.js')
     
@@ -221,6 +234,7 @@ export async function handleGrupos({ req, res, url, panelDb }) {
   if (toggleMatch && method === 'POST') {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const jid = decodeURIComponent(toggleMatch[1])
     const body = await readJson(req)
     const action = body?.action // 'on' | 'off'
@@ -245,10 +259,14 @@ export async function handleGrupos({ req, res, url, panelDb }) {
   if (grupoMatch && (method === 'PATCH' || method === 'PUT')) {
     const auth = await getJwtAuth(req)
     if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     const jid = decodeURIComponent(grupoMatch[1])
     if (!panelDb?.groups?.[jid]) return json(res, 404, { error: 'Grupo no encontrado' })
     const body = await readJson(req)
-    Object.assign(panelDb.groups[jid], body, { updated_at: new Date().toISOString() })
+    for (const [k, v] of Object.entries(body || {})) {
+      if (GROUP_ALLOWED_FIELDS.has(k)) panelDb.groups[jid][k] = v
+    }
+    panelDb.groups[jid].updated_at = new Date().toISOString()
     try { const { emitGrupoUpdated } = await import('../socket-io.js'); emitGrupoUpdated(panelDb.groups[jid]) } catch {}
     return json(res, 200, { success: true, grupo: panelDb.groups[jid] })
   }

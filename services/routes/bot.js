@@ -135,6 +135,7 @@ export async function handleBot({ req, res, url, panelDb }) {
     if (method === 'POST') {
       const auth = await getJwtAuth(req)
       if (!auth.ok) return json(res, auth.status, { error: auth.error })
+      if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
       const body = await readJson(req)
       const message = safeString(body?.message).trim()
       if (!message) return json(res, 400, { error: 'Mensaje inválido' })

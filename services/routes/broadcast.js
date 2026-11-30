@@ -114,8 +114,16 @@ export async function handleBroadcast({ req, res, url, panelDb }) {
   }
 
   // ── /api/email/verify & preview ───────────────────────────────────────────
-  if (pathname === '/api/email/verify' && method === 'POST') return json(res, 200, { success: true })
+  if (pathname === '/api/email/verify' && method === 'POST') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
+    return json(res, 200, { success: true })
+  }
   if (pathname === '/api/email/preview' && method === 'GET') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const type = url.searchParams.get('template') || 'test'
       const { getEmailTemplatePreview } = await import('../email/index.js')
@@ -125,15 +133,24 @@ export async function handleBroadcast({ req, res, url, panelDb }) {
   }
 
   if (pathname === '/api/email/preview' && method === 'POST') {
+    const auth = await getJwtAuth(req)
+    if (!auth.ok) return json(res, auth.status, { error: auth.error })
+    if (!isAdmin(auth.user)) return json(res, 403, { error: 'Permisos insuficientes' })
     try {
       const body = await readJson(req)
       const { renderPanelEmail, getBrandConfig } = await import('../email/index.js')
       const brand = getBrandConfig()
+      const escapeHtml = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
       const subject = String(body?.subject || 'Broadcast').trim()
       const title = String(body?.title || subject).trim()
       const content = String(body?.content || '').trim()
       const contentHtml = content
-        ? content.replace(/\n/g, '<br />')
+        ? escapeHtml(content).replace(/\n/g, '<br />')
         : '<p style="color:#94a3b8;">Sin contenido aún.</p>'
       const html = renderPanelEmail({
         subject,
