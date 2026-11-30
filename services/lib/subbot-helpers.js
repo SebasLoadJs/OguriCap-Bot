@@ -4,6 +4,7 @@
  */
 import fs from 'fs'
 import path from 'path'
+import { subbotSessionLeases } from '../../lib/subbot-lifecycle.js'
 
 export function getJadiRoot() {
   return path.join(process.cwd(), global.jadi || 'Sessions/SubBot')
@@ -104,6 +105,7 @@ export async function deleteSubbotByCode(code, panelDb) {
     // Intentar eliminar huérfano del disco
     const root = getJadiRoot()
     const sessionPath = path.join(root, String(code).trim())
+    if (subbotSessionLeases.has(sessionPath)) return { success: false, error: 'session_busy' }
     try {
       if (fs.existsSync(sessionPath) && fs.statSync(sessionPath).isDirectory()) {
         fs.rmSync(sessionPath, { recursive: true, force: true })
@@ -116,6 +118,8 @@ export async function deleteSubbotByCode(code, panelDb) {
   const realCode = record.codigo || record.code
   // Desconectar socket si está activo
   const sock = realCode ? findConnBySubbotCode(realCode) : null
+  const leasedPath = path.join(getJadiRoot(), record.session_dir || realCode || code)
+  if (!sock && subbotSessionLeases.has(leasedPath)) return { success: false, error: 'session_busy' }
   if (sock) {
     try { await sock.logout() } catch {}
     const idx = global.conns?.indexOf(sock)
@@ -159,6 +163,7 @@ export function cleanupDisconnectedSubbots(panelDb) {
     // Check all possible session paths
     const candidates = [record.session_dir, record.alias_dir, record.aliasDir, code]
       .filter(Boolean).map(d => path.join(root, String(d).trim()))
+    if (candidates.some(p => subbotSessionLeases.has(p))) continue
     const hasValidSession = candidates.some(p => {
       try { return fs.existsSync(path.join(p, 'creds.json')) } catch { return false }
     })
@@ -182,6 +187,7 @@ export function cleanupDisconnectedSubbots(panelDb) {
     )
     for (const ent of fs.readdirSync(root, { withFileTypes: true })) {
       if (!ent.isDirectory()) continue
+      if (subbotSessionLeases.has(path.join(root, ent.name))) continue
       const hasCreds = fs.existsSync(path.join(root, ent.name, 'creds.json'))
       if (!hasCreds && !knownDirs.has(ent.name)) {
         try { fs.rmSync(path.join(root, ent.name), { recursive: true, force: true }) } catch {}
