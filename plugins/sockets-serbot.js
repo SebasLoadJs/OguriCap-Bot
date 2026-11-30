@@ -1,5 +1,6 @@
 import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState } from '../lib/connection-health.js'
+import { shouldExpireSubbotAuth, isCurrentSubbotOpen } from '../lib/subbot-lifecycle.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
 
@@ -442,6 +443,7 @@ export async function yukiJadiBot(options) {
       const msgRetryCache = new NodeCache()
       try { fs.mkdirSync(pathYukiJadiBot, { recursive: true }) } catch { }
       const { state, saveState, saveCreds } = await useMultiFileAuthState(pathYukiJadiBot)
+      if (resolved) { msgRetryCache.close(); return }
       const connectionOptions = {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
@@ -512,19 +514,15 @@ export async function yukiJadiBot(options) {
       }
 
       cleanupTimer = setTimeout(async () => {
-        // No limpiar si la conexión está realmente activa (sock.user puede ser undefined en algunos forks).
-        const credsPath = path.join(resolvedSessionPath, 'creds.json')
-        const hasCreds = (() => {
-          try { return fs.existsSync(credsPath) } catch { return false }
-        })()
-        if (!sock.user && !sock.isInit && getConnReadyState(sock) !== ws.OPEN && !hasCreds) {
+        if (!terminal && shouldExpireSubbotAuth(sock, { registered: state.creds.registered })) {
           const subbotCodeCleanup = path.basename(pathYukiJadiBot)
-          try { sock.ws?.close() } catch { }
-          sock.ev.removeAllListeners()
-          removeSubbotConn(sock)
           terminal = true
+          sock.ev.removeAllListeners()
+          try { sock.ws?.close() } catch { }
+          removeSubbotConn(sock)
           clearReconnectTimer()
           clearInterval(maintenanceTimer)
+          msgRetryCache.close()
           const rec = (global.db?.data?.subbots || global.db?.data?.panel?.subbots)?.[subbotCodeCleanup]
           if (rec) Object.assign(rec, { estado: 'inactivo', connected: false, isOnline: false,
             qr_data: null, pairingCode: null, last_disconnect_reason: 'authentication_timeout' })
@@ -575,7 +573,7 @@ export async function yukiJadiBot(options) {
             console.error('[Subbot] No se pudo generar el código',error?.name||'Error')
             return resolveOnce({success:false,error:'pairing_failed'})
           }
-          if(terminal||sock!==pairingSocket||pairingSocket.oguriConnectionState==='close')return
+          if(terminal||sock!==pairingSocket||['close','open'].includes(pairingSocket.oguriConnectionState))return
           if(typeof secret!=='string'||!secret.trim()){pairingCodeRequested=false;return resolveOnce({success:false,error:'invalid_pairing_code'})}
           console.log(chalk.cyan(`[ ✿ ] Código de vinculación generado para: ${pairingNumber}`))
 
@@ -651,6 +649,10 @@ export async function yukiJadiBot(options) {
           // se reintenta con backoff en vez de resetear el contador y borrar la sesión.
           if ([401, 403, 440].includes(reasonCode)) {
             terminal = true
+            sock.ev.removeAllListeners()
+            try { sock.ws?.close() } catch {}
+            msgRetryCache.close()
+            resolveOnce({ success: false, error: 'session_disconnected' })
             clearTimeout(cleanupTimer)
             clearInterval(maintenanceTimer)
             clearReconnectTimer()
@@ -695,6 +697,9 @@ export async function yukiJadiBot(options) {
             terminal = true
             clearTimeout(cleanupTimer)
             clearInterval(maintenanceTimer)
+            clearReconnectTimer()
+            msgRetryCache.close()
+            resolveOnce({ success: false, error: 'connection_rejected' })
             const subbotCode405 = stableKey
             try { sock.ws?.close() } catch { }
             sock.ev.removeAllListeners()
@@ -810,6 +815,8 @@ export async function yukiJadiBot(options) {
         }
         if (global.db.data == null) loadDatabase()
         if (connection == `open`) {
+          const openedSocket = this
+          const stillOpen = () => isCurrentSubbotOpen(openedSocket, sock, terminal)
           if(previousConnection !== 'open')logEvent('SESSION_CONNECTED',{instance:'subbot',...connectedAccount(sock)})
           clearTimeout(cleanupTimer)
           clearReconnectTimer()
@@ -829,6 +836,7 @@ export async function yukiJadiBot(options) {
               notifyDigits ||
               ''
             const whatsappName = sock?.authState?.creds?.me?.name ? String(sock.authState.creds.me.name).trim() : ''
+            const sessionDirName = path.basename(resolvedSessionPath)
 
             const panelDb = global.db?.data?.panel
             const ownerUsername = phone ? resolvePanelUsernameByWhatsApp(panelDb, phone) : null
@@ -860,7 +868,6 @@ export async function yukiJadiBot(options) {
               const preferredUsuario = prevUsuario && prevUsuario.toLowerCase() !== 'auto'
                 ? prevUsuario
                 : (ownerUsername || String(api?.usuario || '').trim() || 'auto')
-              const sessionDirName = path.basename(resolvedSessionPath)
               global.db.data.panel.subbots[stableKey] = {
                 ...prev,
                 id: prev?.id || stableKey,
@@ -890,6 +897,7 @@ export async function yukiJadiBot(options) {
               // Emitir evento de subbot conectado al panel
               try {
                 const { emitSubbotConnected, emitSubbotStatus, emitSubbotUpdated, emitSubbotCreated } = await import('../services/socket-io.js')
+                if (!stillOpen()) return
                 emitSubbotConnected(stableKey, phone)
                 // Emitir estado global para que el panel refresque rápido
                 emitSubbotStatus()
@@ -915,6 +923,7 @@ export async function yukiJadiBot(options) {
               console.warn('Error actualizando estado del subbot:', e.message)
             }
 
+            if (!stillOpen()) return
             api?.onUpdate?.({
               numero: phone || null,
               nombre_whatsapp: whatsappName || null,
@@ -925,6 +934,7 @@ export async function yukiJadiBot(options) {
               updated_at: new Date().toISOString()
             })
           } catch { }
+          if (!stillOpen()) return
           sock.isInit = true
           sock.uptime = sock.uptime || Date.now()
           upsertSubbotConn(sock)
@@ -981,7 +991,9 @@ export async function yukiJadiBot(options) {
         } catch (e) {
           console.error('⚠︎ Nuevo error: ', e)
         }
+        if (terminal) return false
         if (restatConn) {
+          if (connectionState(sock) === 'connected') return false
           try { removeSubbotConn(sock) } catch { }
           const oldChats = sock.chats
           sock.ev.removeAllListeners()
