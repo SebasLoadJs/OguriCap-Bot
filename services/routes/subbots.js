@@ -1,5 +1,5 @@
 import { connectionState } from '../../lib/connection-health.js'
-import { markSubbotStartFailed } from '../../lib/subbot-lifecycle.js'
+import { markSubbotStartFailed, shouldAcceptSubbotAuthUpdate } from '../../lib/subbot-lifecycle.js'
 /**
  * api/routes/subbots.js — /api/subbots/* + /api/subbot/*
  * Lógica completa migrada desde lib/panel-api.js
@@ -148,6 +148,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
         api: {
           code,
           onUpdate: (patch) => {
+            if (!shouldAcceptSubbotAuthUpdate(record, patch, { active: panelDb.subbots?.[code] === record })) return
             Object.assign(record, patch)
             if (patch.qr_data) emitSubbotQR(code, patch.qr_data)
           },
@@ -156,7 +157,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
       }).then(qrData => {
         if (!qrData?.success && !['timeout', 'session_busy'].includes(qrData?.error)) {
           markSubbotStartFailed(record, qrData?.error)
-        } else if (qrData?.qr) {
+        } else if (qrData?.qr && shouldAcceptSubbotAuthUpdate(record, { qr_data: qrData.qr }, { active: panelDb.subbots?.[code] === record })) {
           record.qr_data = qrData.qr
           emitSubbotQR(code, qrData.qr)
         }
@@ -236,6 +237,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
         api: {
           code: numero, pairingNumber: numero,
           onUpdate: (patch) => {
+            if (!shouldAcceptSubbotAuthUpdate(record, patch, { active: panelDb.subbots?.[numero] === record })) return
             Object.assign(record, patch)
             if (patch.pairingCode) emitSubbotPairingCode(numero, patch.pairingCode, numero)
           },
@@ -244,7 +246,7 @@ export async function handleSubbots({ req, res, url, panelDb }) {
       }).then(result => {
         if (!result?.success && !['timeout', 'session_busy'].includes(result?.error)) {
           markSubbotStartFailed(record, result?.error)
-        } else if (result?.pairingCode) {
+        } else if (result?.pairingCode && shouldAcceptSubbotAuthUpdate(record, { pairingCode: result.pairingCode }, { active: panelDb.subbots?.[numero] === record })) {
           record.pairingCode = result.pairingCode
           emitSubbotPairingCode(numero, result.pairingCode, numero)
         }
@@ -280,6 +282,9 @@ export async function handleSubbots({ req, res, url, panelDb }) {
     const record = resolveSubbotRecord(panelDb, code)
     if (!record) return json(res, 404, { error: 'QR no disponible' })
     if (!isAdmin(auth.user) && safeString(record.usuario || record.owner) !== safeString(auth.user.username)) return json(res, 403, { error: 'Sin permisos' })
+    if (record.connected === true || record.isOnline === true || String(record.estado || '').toLowerCase() === 'activo') {
+      return json(res, 404, { error: 'QR no disponible' })
+    }
     if (!record.qr_data) return json(res, 404, { error: 'QR no disponible' })
     res.setHeader('Cache-Control', 'no-store')
     try {

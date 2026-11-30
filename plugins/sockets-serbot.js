@@ -496,19 +496,21 @@ export async function yukiJadiBot(options) {
         credsTail = task.catch(error => console.error('[Subbot credentials]', error?.name || 'Error'))
         return credsTail
       }
-      const releaseAfterWrites = () => { void credsTail.then(releaseSession) }
+      const releaseAfterWrites = () => credsTail.then(releaseSession)
       disposeStartup = () => {
         terminal = true
         clearTimeout(cleanupTimer)
         clearInterval(maintenanceTimer)
         clearReconnectTimer()
         earlyEvents?.discard()
-        try { sock.ev.removeAllListeners() } catch {}
-        try { sock.ws?.close() } catch {}
+        try { sock?.ev?.removeAllListeners() } catch {}
+        try { sock?.ws?.close() } catch {}
         removeSubbotConn(sock)
         msgRetryCache.close()
-        releaseAfterWrites()
+        resolveOnce({ success: false, error: 'session_disconnected' })
+        return releaseAfterWrites()
       }
+      sock.disposeSubbotSession = disposeStartup
       const clearReconnectTimer = () => {
         if (!reconnectTimer) return
         clearTimeout(reconnectTimer)
@@ -596,7 +598,11 @@ export async function yukiJadiBot(options) {
           const rawPairingNumber = api?.pairingNumber || phoneArg || (m?.sender ? m.sender.split`@`[0] : '')
           // Fix 4: sanitizar número eliminando caracteres no numéricos
           const pairingNumber = String(rawPairingNumber || '').replace(/\D/g, '')
-          if (!pairingNumber) return resolveOnce({ success: false, error: 'pairingNumber requerido' })
+          if (!pairingNumber) {
+            resolveOnce({ success: false, error: 'pairingNumber requerido' })
+            disposeStartup()
+            return
+          }
 
           // Generar código para subbot (WhatsApp genera el código automáticamente)
           let secret
@@ -606,7 +612,10 @@ export async function yukiJadiBot(options) {
             console.error('[Subbot] No se pudo generar el código',error?.name||'Error')
             return resolveOnce({success:false,error:'pairing_failed'})
           }
-          if(terminal||sock!==pairingSocket||['close','open'].includes(pairingSocket.oguriConnectionState))return
+          if(terminal||sock!==pairingSocket||['close','open'].includes(pairingSocket.oguriConnectionState)){
+            if(terminal) resolveOnce({success:false,error:'session_disconnected'})
+            return
+          }
           if(typeof secret!=='string'||!secret.trim()){pairingCodeRequested=false;return resolveOnce({success:false,error:'invalid_pairing_code'})}
           console.log(chalk.cyan(`[ ✿ ] Código de vinculación generado para: ${pairingNumber}`))
 
@@ -1032,17 +1041,23 @@ export async function yukiJadiBot(options) {
           try { sock.ws.close() } catch { }
           pairingCodeRequested=false
           earlyEvents?.discard()
-          sock = makeWASocket(connectionOptions, { chats: oldChats })
-          earlyEvents = captureConnectionUpdates(sock, {onError: error => console.error('[Subbot connection]', error?.name || 'Error')})
-          // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
-          sock.isSubBot = true
-          sock.parentJid = conn?.user?.jid || null
-          sock.subbotCode = sessionCode
-          sock.sessionPath = resolvedSessionPath
-          isInit = true
+          try {
+            sock = makeWASocket(connectionOptions, { chats: oldChats })
+            earlyEvents = captureConnectionUpdates(sock, {onError: error => console.error('[Subbot connection]', error?.name || 'Error')})
+            // ─────────── METADATA SUBBOT (ANTIBOT / LINAJE)
+            sock.isSubBot = true
+            sock.parentJid = conn?.user?.jid || null
+            sock.subbotCode = sessionCode
+            sock.sessionPath = resolvedSessionPath
+            sock.disposeSubbotSession = disposeStartup
+            isInit = true
 
-           // ─────────── CONFIG SUBBOT (name/prefix/banner/video)
-           applySubbotRuntimeConfig(sock, resolvedSessionPath)
+            // ─────────── CONFIG SUBBOT (name/prefix/banner/video)
+            applySubbotRuntimeConfig(sock, resolvedSessionPath)
+          } catch (err) {
+            disposeStartup()
+            throw err
+          }
          }
         if (!isInit) {
           sock.ev.off("messages.upsert", sock.handler)
@@ -1069,8 +1084,8 @@ export async function yukiJadiBot(options) {
       }
       await creloadHandler(false)
     } catch (e) {
-      disposeStartup()
       resolveOnce({ success: false, error: e?.message || String(e) })
+      disposeStartup()
     }
     })().catch(error => { releaseSession(); resolve({ success: false, error: error?.name || 'startup_failed' }) })
   })

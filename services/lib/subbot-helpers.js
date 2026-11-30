@@ -10,6 +10,18 @@ export function getJadiRoot() {
   return path.join(process.cwd(), global.jadi || 'Sessions/SubBot')
 }
 
+export function resolveSafeSubbotPath(root, target) {
+  const name = safeString(target).trim()
+  if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('\0')) {
+    return null
+  }
+  const resolvedRoot = path.resolve(root)
+  const resolvedTarget = path.resolve(resolvedRoot, name)
+  const rel = path.relative(resolvedRoot, resolvedTarget)
+  if (!rel || rel === '.' || rel.startsWith('..') || path.isAbsolute(rel)) return null
+  return resolvedTarget
+}
+
 export function safeString(v) { return v == null ? '' : String(v) }
 
 export function nextSubbotId(panelDb) {
@@ -100,14 +112,20 @@ export function normalizeSubbotForPanel(record, { isOnline = false } = {}) {
 
 export async function deleteSubbotByCode(code, panelDb) {
   const record = resolveSubbotRecord(panelDb, code)
+  const root = getJadiRoot()
 
   if (!record) {
-    // Intentar eliminar huérfano del disco
-    const root = getJadiRoot()
-    const sessionPath = path.join(root, String(code).trim())
+    // Intentar eliminar huérfano del disco sin salir de getJadiRoot() ni seguir symlinks
+    const sessionPath = resolveSafeSubbotPath(root, code)
+    if (!sessionPath) return { success: false, error: 'Subbot no encontrado' }
     if (subbotSessionLeases.has(sessionPath)) return { success: false, error: 'session_busy' }
     try {
-      if (fs.existsSync(sessionPath) && fs.statSync(sessionPath).isDirectory()) {
+      const st = fs.lstatSync(sessionPath)
+      if (st.isSymbolicLink()) {
+        fs.rmSync(sessionPath, { recursive: false, force: true })
+        return { success: true, message: 'Enlace huérfano eliminado del disco' }
+      }
+      if (st.isDirectory()) {
         fs.rmSync(sessionPath, { recursive: true, force: true })
         return { success: true, message: 'Subbot huérfano eliminado del disco' }
       }
@@ -116,22 +134,33 @@ export async function deleteSubbotByCode(code, panelDb) {
   }
 
   const realCode = record.codigo || record.code
-  // Desconectar socket si está activo
-  const sock = realCode ? findConnBySubbotCode(realCode) : null
-  const leasedPath = path.join(getJadiRoot(), record.session_dir || realCode || code)
-  if (!sock && subbotSessionLeases.has(leasedPath)) return { success: false, error: 'session_busy' }
+  // Desconectar socket si está activo (incluyendo coincidencia por session_dir/alias_dir)
+  const sock = findConnBySubbotCode(realCode || code, record)
+  const candidatePaths = [...new Set(
+    [record.session_dir, record.alias_dir, record.aliasDir, realCode, code]
+      .map(d => resolveSafeSubbotPath(root, d))
+      .filter(Boolean)
+  )]
+  if (!sock && candidatePaths.some(p => subbotSessionLeases.has(p))) {
+    return { success: false, error: 'session_busy' }
+  }
   if (sock) {
     try { await sock.logout() } catch {}
+    try {
+      if (typeof sock.disposeSubbotSession === 'function') await sock.disposeSubbotSession()
+    } catch {}
     const idx = global.conns?.indexOf(sock)
     if (typeof idx === 'number' && idx >= 0) global.conns.splice(idx, 1)
   }
 
-  // Eliminar carpeta de sesión
+  // Eliminar carpeta de sesión (protegida dentro de getJadiRoot() y sin seguir symlinks)
   const sessionDir = record.session_dir || realCode
-  if (sessionDir) {
-    const sessionPath = path.join(getJadiRoot(), sessionDir)
+  const sessionPath = resolveSafeSubbotPath(root, sessionDir)
+  if (sessionPath) {
     try {
-      if (fs.existsSync(sessionPath)) fs.rmSync(sessionPath, { recursive: true, force: true })
+      const st = fs.lstatSync(sessionPath)
+      if (st.isSymbolicLink()) fs.rmSync(sessionPath, { recursive: false, force: true })
+      else fs.rmSync(sessionPath, { recursive: true, force: true })
     } catch {}
   }
 
@@ -139,13 +168,14 @@ export async function deleteSubbotByCode(code, panelDb) {
   for (const aliasKey of ['numero', 'alias_dir', 'aliasDir']) {
     try {
       const alias = safeString(record[aliasKey] || '').replace(/[^0-9]/g, '') || safeString(record[aliasKey] || '').trim()
-      if (!alias) continue
-      const aliasPath = path.join(getJadiRoot(), alias)
+      const aliasPath = resolveSafeSubbotPath(root, alias)
+      if (!aliasPath) continue
       if (fs.lstatSync(aliasPath).isSymbolicLink()) fs.rmSync(aliasPath, { recursive: false, force: true })
     } catch {}
   }
 
   if (realCode && panelDb.subbots[realCode]) delete panelDb.subbots[realCode]
+  if (code && panelDb.subbots[String(code).trim()]) delete panelDb.subbots[String(code).trim()]
   return { success: true }
 }
 

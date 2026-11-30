@@ -26,3 +26,35 @@ Follow-up review: initialization uses the canonical module URL to avoid duplicat
 ## Persistence follow-up
 
 Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now share a serialized write helper; missing/failed writes are rejected and the previous in-memory policy is restored, including legacy entries. The PATCH body is bounded to 8 KiB and rejects invalid JSON types. This is not database-wide isolation: unrelated background writes and an uncertain commit outcome after network failure still need real PostgreSQL testing. No credentials, sessions or dependency changes.
+
+
+## Fase -1, Fase 0 y Fase 1 — 2026-11-30
+
+### Fase -1: Preparación de Agent Skills (`VALIDADO` en Antigravity CLI)
+- Skills aplicadas: `using-superpowers`, `search-first`, `verification-before-completion`.
+- Entorno activo: Antigravity CLI (`agy 1.5.20`), Linux `x86_64`, Node `v24.22.3`, npm `11.19.1`, `npx skills@1.9.1` (`codex-cli 0.172.0` presente; `gemini` CLI no instalado en este host).
+- Instaladas en alcance de proyecto (`.agents/skills/` + `skills-lock.json`) las 17 skills (`using-superpowers` + 16 seleccionadas) fijadas por SHA de `obra/superpowers`, `wshobson/agents`, `affaan-m/ECC`, `supabase/agent-skills` y `vercel-labs/agent-skills`. Documentado en `AGENTS.md` y `docs/agent-skills.md`.
+
+### Fase 0: Baseline y CI (`VALIDADO` localmente con límites documentados)
+- Skills aplicadas: `systematic-debugging`, `search-first`, `verification-before-completion`.
+- Estado inicial comparado contra handoff: `SebasLoadJs/OguriCap-Bot` rama `dev` en `358637d5db826a29cf4ff33051ddf8cdcee078d1` (59 commits por delante de `origin/main`, 0 por detrás).
+- GitHub Actions CI run `46335210922` sobre `358637d5`: `Bot (syntax + tests)` y `Panel (typecheck + build)` ambos `success`.
+- Estado de commit Vercel sobre `358637d5`: `failure` (`dpl_61xCPa5NyLorRmawoK2Ux41J95sE`). Pendiente de inspección con cuenta Vercel autenticada (no hay credenciales Vercel en este host; observación inicial: `vercel.json` ejecuta `npm install --no-audit --no-fund` sin `--legacy-peer-deps`, a diferencia de `.github/workflows/ci.yml`).
+- Verificación local en `/home/OguriCap-Bot-dev`:
+  - `npm ci --legacy-peer-deps --allow-git=all --no-audit --no-fund`: exit `0` (998 paquetes).
+  - Chequeo de sintaxis (`node --check` sobre todos los `.js`/`.mjs`/`.cjs` fuera de `frontend-next/`): exit `0` (`SYNTAX_OK`).
+  - `node scripts/check-whatsapp-capabilities.mjs`: exit `0` (`nativeFlow/carousel/poll/event/album/stickerPack: true`, `stickerPackTransport/nativeSoundSticker/liveDeliveryVerified: false`).
+  - `npm test` (baseline previo a ediciones): exit `0`, 326 pruebas (324 aprobadas, 0 fallidas, 2 omitidas por ausencia de `ffmpeg` en el host).
+  - `frontend-next`: `npm install --legacy-peer-deps --no-audit --no-fund` exit `0`, `npx tsc --noEmit` + `npm run build` exit `0` (31/31 páginas estáticas generadas; 4 advertencias `react-hooks/exhaustive-deps` preexistentes).
+
+### Fase 1: Auditoría y reparación de bloqueos de sesión, arranque y ciclo de subbots (`VALIDADO` con pruebas sintéticas)
+- Skills aplicadas: `systematic-debugging`, `test-driven-development`, `nodejs-backend-patterns`, `requesting-code-review`, `verification-before-completion`.
+- Defectos reproducidos y corregidos:
+  1. **Borrado seguro de subbots y protección de ruta/symlinks (`services/lib/subbot-helpers.js`, `plugins/sockets-serbot.js`):** `deleteSubbotByCode` no validaba contención dentro de `getJadiRoot()`, seguía symlinks con `statSync` en huérfanos, omitía `record` al invocar `findConnBySubbotCode(realCode)` y eliminaba carpetas antes de esperar el drenaje de credenciales/socket activo. Se añadió `resolveSafeSubbotPath`, verificación con `lstatSync`, chequeo de leases sobre todas las rutas candidatas y espera de `sock.disposeSubbotSession()` (que resuelve tras drenar `credsTail` y liberar el lease) antes de `fs.rmSync`.
+  2. **Limpieza ante fallos de reemplazo o falta de número en pairing (`plugins/sockets-serbot.js`):** en `creloadHandler(true)`, un fallo de `makeWASocket` dejaba `terminal=false`, `maintenanceTimer` activo y el lease retenido; y un fallo por `!pairingNumber` resolvía sin liberar recursos/lease. Se envolvió el reemplazo en `try/catch` con `disposeStartup()`, y se aseguró la liberación limpia en `!pairingNumber` preservando el error específico.
+  3. **Actualizaciones tardías de QR/pairing tras conectar o eliminar (`lib/subbot-lifecycle.js`, `services/routes/subbots.js`, `index.js`):** `onUpdate`/`.then(...)` podían reescribir `qr_data`/`pairingCode` o re-emitir eventos después de conectar o borrar un subbot; `GET /api/subbots/:code/qr` podía servir un QR residual en estado activo; y `requestMainPairingCodeNow` podía emitir código si el bot principal ya había pasado a conectado/desconectado. Se añadió `shouldAcceptSubbotAuthUpdate` y guardas correspondientes.
+- Verificación tras la última edición:
+  - `node --check`: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **328 pruebas en 45 suites (326 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo nuevas regresiones TDD en `test/subbot-lifecycle.test.mjs`.
+- Límite conocido documentado: `subbotSessionLeases` es por diseño un bloqueo dentro de un único proceso Node (`process-local`). No protege múltiples procesos compartiendo el mismo directorio `Sessions/SubBot` sin bloqueo entre procesos o prohibición operativa de multi-instancia sobre el mismo directorio.
+

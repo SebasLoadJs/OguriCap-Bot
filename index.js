@@ -522,6 +522,17 @@ async function requestMainPairingCodeNow(phoneNumber, pairKey = null) {
       : await global.conn.requestPairingCode(phoneNumber)
     const pairingCode = normalizeMainPairingCode(raw)
     if (!pairingCode) throw new Error('Código de pairing inválido')
+    if (connectionState(global.conn, global.stopped) === 'connected' || global.panelApiMainDisconnect) {
+      return {
+        success: false,
+        available: false,
+        pairingCode: null,
+        code: null,
+        displayCode: null,
+        phoneNumber,
+        message: 'La sesión cambió de estado durante la solicitud',
+      }
+    }
 
     global.panelPairingCode = pairingCode
     global.panelPairingPhone = phoneNumber
