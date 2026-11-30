@@ -25,7 +25,7 @@ test('revoked tokens and unavailable revocation store fail closed',async()=>{
  assert.equal((await getJwtAuth(request('admin','GET',{jti:'unknown'}))).status,503)
 })
 test('main bot administrative endpoints reject anonymous and ordinary users',async()=>{
- const endpoints=[['POST','send'],['POST','broadcast'],['GET','config'],['GET','auth/qr'],['POST','main/qr'],['POST','auth/pair'],['GET','main/pairing-code'],['POST','main/method']]
+ const endpoints=[['POST','send'],['POST','broadcast'],['GET','config'],['GET','auth/qr'],['GET','qr'],['GET','main/qr'],['POST','main/qr'],['POST','auth/pair'],['GET','main/pairing-code'],['POST','main/method']]
  for(const [method,path] of endpoints){
   for(const [username,status] of [[null,401],['member',403]]){
    const res=response()
@@ -42,4 +42,22 @@ test('subbot QR requires ownership or administrative privileges',async()=>{
  const res=response()
  await handleSubbots({req:request('member'),res,url:new URL('http://localhost/api/subbots/123/qr'),panelDb})
  assert.equal(res.statusCode,403)
+})
+
+ test('all main QR aliases protect credentials and prevent caching; status does not expose QR',async()=>{
+ const previous=global.panelApiMainQr
+ global.panelApiMainQr='synthetic-qr-not-a-real-credential'
+ try {
+  for(const path of ['auth/qr','qr','main/qr']){
+   const res=response()
+   await handleBot({req:request('admin'),res,url:new URL('http://localhost/api/bot/'+path),panelDb:{}})
+   assert.equal(res.statusCode,200,path)
+   assert.equal(res.headers['Cache-Control'],'no-store',path)
+   assert.equal(res.body.qr,global.panelApiMainQr,path)
+  }
+  const res=response()
+  await handleBot({req:request('member'),res,url:new URL('http://localhost/api/bot/status'),panelDb:{}})
+  assert.equal(res.statusCode,200)
+  assert.equal(JSON.stringify(res.body).includes(global.panelApiMainQr),false)
+ }finally{global.panelApiMainQr=previous}
 })
