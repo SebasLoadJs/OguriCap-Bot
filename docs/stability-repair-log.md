@@ -104,3 +104,13 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `node --check`: exit `0` (`SYNTAX_OK`).
   - `npm test`: exit `0`, **347 pruebas en 45 suites (345 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 2 nuevas pruebas en `test/runtime-budgets.test.mjs`.
 
+### Fase 6: Transporte WhatsApp y evaluación Baileys (`VALIDADO` offline; gate live `BLOQUEADO` por falta de cuenta de prueba)
+- Skills aplicadas: `search-first`, `dependency-upgrade`, `security-review`, `test-driven-development`, `verification-before-completion`.
+- Cambios implementados:
+  1. **Adaptador de transporte conectado en runtime (`lib/store.js`, `index.js`):** reemplazada la desestructuración rígida `(await import('baileys')).default` por `normalizeBaileysModule(await import('baileys'))` (`src/adapters/whatsapp/module-contract.js`), manteniendo compatibilidad tanto con CommonJS legacy como con ESM moderno sin alterar el lockfile.
+  2. **Matriz de evaluación y decisión técnica (`docs/baileys-migration.md`):** comparativa entre `GataNina-Li/Baileys#36273665`, `Yudzxml/Baileys#68cd3793` y upstream `WhiskeySockets/Baileys`, junto con inventario real de exports. **Decisión:** conservar `GataNina-Li/Baileys@36273665` y posponer la migración hasta superar las pruebas live obligatorias en una cuenta desechable autorizada.
+- Verificación tras la última edición:
+  - `node scripts/check-baileys-candidate.mjs .`: exit `0` (`missing: []`, `stickerPack: true`, `nativeFlow: true`, `soundSticker: []`, `livePairingVerified: false`, `liveDeliveryVerified: false`).
+  - `node --check`: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo prueba de contrato y enlace `store.bind` en `test/baileys-candidate.test.mjs`.
+

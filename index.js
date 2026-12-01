@@ -1,6 +1,7 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { createShutdownCoordinator } from './src/bootstrap/shutdown.js'
 import { resolveWaQueryTimeoutMs } from './lib/runtime-budgets.js'
+import { normalizeBaileysModule } from './src/adapters/whatsapp/module-contract.js'
 import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
@@ -31,11 +32,11 @@ import { makeWASocket, protoType, serialize } from './lib/simple.js'
 import store from './lib/store.js'
 import qrcode from 'qrcode'
 import { format } from 'util'
-const { proto } = (await import('baileys')).default
+const baileysApi = normalizeBaileysModule(await import('baileys'))
+const { proto, DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } = baileysApi
 import pkg from 'google-libphonenumber'
 const { PhoneNumberUtil } = pkg
 const phoneUtil = PhoneNumberUtil.getInstance()
-const { DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } = await import('baileys')
 import readline, { createInterface } from 'readline'
 import NodeCache from 'node-cache'
 const { CONNECTING } = ws
