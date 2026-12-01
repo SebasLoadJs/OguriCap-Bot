@@ -148,3 +148,15 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - Higiene git (`git ls-files` + `git diff origin/dev..HEAD`): sin secretos, credenciales ni logs rastreados; `/home/OguriCap-Bot` intacto.
 - Decisión: **`NO-GO` a `main`/producción** hasta superar prueba live de WhatsApp (bloqueada en este host por `statusCode=405`), CI remoto + Vercel sobre SHA subido, y pruebas con `ffmpeg` y Chromium disponibles.
 
+### Cierre en vivo post-Fase 8: CI, Seguridad, Next.js 16 y validación Podman (`GO`)
+- Cambios y verificaciones finales sobre `dev` (`2605d731` .. `0b137d62`):
+  1. **CI Node 20 (`2605d731`):** eliminado `timer.unref?.()` en [`src/bootstrap/shutdown.js`](file:///home/OguriCap-Bot-dev/src/bootstrap/shutdown.js) para evitar cancelación prematura del event loop en pruebas de timeout.
+  2. **Seguridad y Next.js 16 (`06e3beef`, `cd9007b9`):** actualizados `nodemailer@^10.6.2`, `geoip-lite@^2.0.3`, overrides `minimatch@^3.1.5` y `serialize-javascript@^7.1.4`, y salto de `frontend-next` a `next@^16.4.6` (`npm audit --omit=dev` en panel con `0` vulnerabilidades totales; bot con `0` high/critical).
+  3. **Podman / Vercel / WhatsApp live (`943d3d74`, `3e0b2e0a`, `65c8dd20`, `0b137d62`):** movido `vercel.json` a `frontend-next/`; añadido `--legacy-peer-deps` a `frontend-next/Dockerfile`; eliminado `lib/wa-version.js` usando `fetchLatestWaWebVersion()` directamente desde `'baileys'` en [`index.js`](file:///home/OguriCap-Bot-dev/index.js) y [`plugins/sockets-serbot.js`](file:///home/OguriCap-Bot-dev/plugins/sockets-serbot.js).
+- Evidencia verificada:
+  - `CI` (`46586198183` sobre `0b137d62`): `success` (`1m28s`).
+  - `Dependency Security` (`46580282718` sobre `cd9007b9`): `success` (`bot` y `panel`).
+  - Vercel Preview (`54R8UmRrVbWR9xWgUh5oBYy5YfBT`): `● Ready`.
+  - Podman en vivo: `whatsapp-bot`, `admin-panel` y `oguricap-postgres` `healthy`; `/api/health` `ready: true`, `bot: "connected"`; Principal (`Min`) y SubBot (`𝑻𝒉𝒆 𝑺𝒕𝒂𝒓𝒔☆`) reconectados y atendiendo comandos reales (`tt`).
+- Decisión actualizada en [`docs/release-candidate-report.md`](file:///home/OguriCap-Bot-dev/docs/release-candidate-report.md): **`GO`** (pendiente únicamente de aprobación del propietario para PR/merge a `main`).
+

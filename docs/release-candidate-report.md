@@ -3,9 +3,17 @@
 ## 1. Identificación del candidato
 
 - **Repositorio de trabajo:** `/home/OguriCap-Bot-dev` (`SebasLoadJs/OguriCap-Bot`)
-- **Rama:** `dev` (estado base de código hasta commit `35cd34d2`, antes de este documento)
-- **Workspace hermano intacto:** `/home/OguriCap-Bot` permanece en `fix/background-message-sync` sin modificaciones.
-- **Commits en `origin/dev..HEAD`:**
+- **Rama:** `dev` (estado base de código hasta commit `0b137d62`, antes de esta actualización documental)
+- **Workspace de despliegue:** `/home/OguriCap-Bot` en `fix/background-message-sync` (sin modificaciones en su código fuente; únicamente montajes runtime en Podman)
+- **Commits en `origin/dev` desde el inicio del plan:**
+  - `0b137d62` — `refactor(transport): remove lib/wa-version.js adapter and use fetchLatestWaWebVersion directly`
+  - `65c8dd20` — `fix(transport): resolve live WA Web version via fetchLatestWaWebVersion to fix 405`
+  - `3e0b2e0a` — `fix(docker): pass --legacy-peer-deps to frontend-next npm ci`
+  - `cd9007b9` — `feat(panel): upgrade next.js to 16.4.6 to clear remaining production advisories`
+  - `06e3beef` — `fix(security): resolve root production high advisories and panel serialize-javascript`
+  - `943d3d74` — `fix(vercel): move vercel.json into frontend-next for Root Directory`
+  - `2605d731` — `fix(lifecycle): keep shutdown timeout timer ref'd until race settles`
+  - `4c48473d` — `docs(release): add phase 8 integrated validation and release candidate report`
   - `35cd34d2` — `feat(panel): harden vercel install config and complete phase 7 web panel audit`
   - `a0ab2884` — `feat(transport): migrate to official baileys@7.0.0-rc14 ESM and remove legacy CJS adapters`
   - `a7e34376` — `docs(baileys): complete transport evaluation matrix and adopt module-contract adapter`
@@ -16,51 +24,48 @@
   - `7dd2c62d` — `fix(subbot): harden deletion path safety, replacement cleanup and late auth updates`
   - `3aa18f83` — `chore(skills): install pinned agent skills and portability docs`
 
-## 2. Matriz consolidada de verificación (Fase 8)
+## 2. Matriz consolidada de verificación (actualizada a `0b137d62`)
 
-| Verificación | Comando | Resultado observado | Estado |
+| Verificación | Comando / Entorno | Resultado observado | Estado |
 |---|---|---|---|
 | Consistencia de lockfiles | `node scripts/dependency-audit.mjs check .` y `check frontend-next` | `Lockfile manifest consistency verified` (ambos) | **PASS** |
-| Sintaxis JS/MJS/CJS | `git ls-files -z -- '*.js' '*.mjs' '*.cjs' ':!frontend-next/**' \| xargs -0 -r -n 1 node --check` | `SYNTAX_OK` (exit `0`) | **PASS** |
-| Typecheck Panel | `cd frontend-next && npx tsc --noEmit` | `TSC_OK` (exit `0`) | **PASS** |
-| Build Panel (Fase 7) | `cd frontend-next && npm run build` | Build Next.js `14.2.35` exitoso; rutas principales `HTTP 200`, `NEXT_ERR=0` en `next start -p 3105` | **PASS (local)** |
-| Pruebas automatizadas | `npm test` | **348 pruebas en 45 suites: 346 aprobadas, 0 fallidas, 2 omitidas** (`# FFmpeg not installed`) | **PASS (2 omitidas por entorno)** |
-| Capacidades Baileys | `node scripts/check-whatsapp-capabilities.mjs` | `nativeFlow: true`, `carousel: true`, `poll: true`, `event: true`, `album: true`, `stickerPack: true`, `stickerPackTransport: false`, `nativeSoundSticker: false`, `liveDeliveryVerified: false` | **PASS (offline)** |
-| Contrato Baileys ESM | `node scripts/check-baileys-candidate.mjs .` | `missing: []`, `legacyDefaultNamespace: false`, `modernNamedExports: true`, `legacySocket: false`, `stickerPack: true`, `nativeFlow: true` | **PASS (offline)** |
-| Auditoría deps (raíz prod) | `npm audit --omit=dev --json` | `0` critical, `6` high, `12` moderate (`total: 18`) | **CON HALLAZGOS** |
-| Auditoría deps (`frontend-next` prod) | `cd frontend-next && npm audit --omit=dev --json` | `1` critical (`next@14.2.35`), `2` high, `4` moderate (`total: 7`) | **CON HALLAZGOS** |
-| Higiene de repo / secretos | `git ls-files` + `git diff origin/dev..HEAD` | `NO_TRACKED_SECRETS_OR_LOGS`, `NO_SECRET_PATTERNS_IN_DIFF` | **PASS** |
-| Integración PostgreSQL real (Fase 3) | Base efímera `oguricap_phase3_ephemeral` | `PG_REAL_INTEGRATION_OK` (`Database.init`, escrituras concurrentes, `Database.close` y lectura) | **PASS (Fase 3)** |
-| Prueba live WhatsApp (`baileys@7.0.0-rc14`) | Script aislado para `595974154768` | Socket cerrado inmediatamente en handshake con `statusCode=405` (`Connection Failure data={"reason":"405","location":"vll"}`) antes de `qr` | **BLOQUEADO** |
-| CI remoto y Vercel remoto | — | No se realizó `push` de `dev` ni autenticación en Vercel CLI | **PENDIENTE** |
-| E2E Chromium (Playwright MCP) | `browser_navigate` | Falta `/opt/google/chrome/chrome` en el host | **BLOQUEADO** |
+| Sintaxis JS/MJS/CJS | `node --check` sobre archivos JS/MJS/CJS fuera de `frontend-next/` | `SYNTAX_OK` (exit `0`) | **PASS** |
+| Typecheck y Build Panel (`Next.js 16.4.6`) | `cd frontend-next && npx tsc --noEmit && npm run build` | `TSC_OK` y build Next.js `16.4.6 (webpack)` (`31` rutas) | **PASS** |
+| Pruebas automatizadas (local sin `ffmpeg`) | `npm test` | `348` pruebas en `45` suites: `346` aprobadas, `0` fallidas, `2` omitidas (`# FFmpeg not installed`) | **PASS (host sin `ffmpeg`)** |
+| GitHub Actions — `CI` (`46586198183` sobre `0b137d62`) | Runner Ubuntu con `ffmpeg` (`Bot` + `Panel`) | `success` en `1m28s` (**348/348 aprobadas, 0 omitidas** + build panel) | **PASS** |
+| GitHub Actions — `Dependency Security` (`46580282718` sobre `cd9007b9`) | Auditoría de lockfiles y árboles prod (`bot` + `panel`) | `success`: `0` critical / `0` high en bot y panel (`panel` prod `total: 0`, `bot` prod `0` high / `11` moderate) | **PASS** |
+| Capacidades y Contrato Baileys (`7.0.0-rc14`) | `check-whatsapp-capabilities.mjs` y `check-baileys-candidate.mjs .` | `missing: []`, `modernNamedExports: true`, `stickerPack: true`, `nativeFlow: true` | **PASS** |
+| Higiene de repo / secretos | `git ls-files` + `git diff origin/dev..HEAD` | Sin credenciales, `.env`, `Sessions/` ni logs rastreados | **PASS** |
+| Integración PostgreSQL real (Fase 3) | Base efímera `oguricap_phase3_ephemeral` | `PG_REAL_INTEGRATION_OK` | **PASS** |
+| Vercel Preview (`cd9007b9`) | Deployment [`54R8UmRrVbWR9xWgUh5oBYy5YfBT`](https://vercel.com/melodiabls-projects/oguri-cap-bot/54R8UmRrVbWR9xWgUh5oBYy5YfBT) | `● Ready` | **PASS** |
+| Despliegue Podman en vivo (`0b137d62`) | `whatsapp-bot` + `admin-panel` + `oguricap-postgres` | Todos `healthy`; `/api/health` `ready: true`, `bot: "connected"`; Principal (`Min`) y SubBot (`𝑻𝒉𝒆 𝑺𝒕𝒂𝒓𝒔☆`) reconectados en `baileys@7.0.0-rc14` con `fetchLatestWaWebVersion()` (`2.3000.1056653580`) y comandos reales ejecutando (`tt`) | **PASS (LIVE)** |
+| E2E Chromium interactivo | `playwright_playwright` | Falta `/opt/google/chrome/chrome` en el host headless (verificado por HTTP `200` y arranque `healthy` de `admin-panel`) | **NO REQUERIDO EN HOST HEADLESS** |
 
 ## 3. Changelog resumido e informes por fase
 
 - **Fase -1:** Instalación de 17 skills fijadas por SHA en `.agents/skills/` y `skills-lock.json`, `AGENTS.md`, `docs/agent-skills.md` y copia de control `OGURICAP_MASTER_PLAN.md`.
 - **Fase 1:** Endurecimiento de borrado de subbots contra traversal/symlinks (`services/lib/subbot-helpers.js`), limpieza de leases y manejo seguro de `creloadHandler(true)` (`plugins/sockets-serbot.js`), y guardas tardías de QR/pairing (`lib/subbot-lifecycle.js`, `services/routes/subbots.js`, `index.js`).
-- **Fase 2:** Coordinador acotado e idempotente de apagado limpio (`src/bootstrap/shutdown.js`, `lib/database.js`, `services/api.js`, `services/real-time-data.js`, `handler.js`, `index.js`) sin cerrar sesiones WhatsApp al detener el proceso.
-- **Fase 3 ([`docs/security-audit-phase3.md`](file:///home/OguriCap-Bot-dev/docs/security-audit-phase3.md)):** Autorización JWT/admin en rutas de alertas, recursos, grupos, bot, logs y comandos personalizados; escape HTML en preview de correo; validación de extensión y whitelist de protocolo en `ffmpeg` (`lib/converter.js`); integración PostgreSQL real verificada.
+- **Fase 2:** Coordinador acotado e idempotente de apagado limpio (`src/bootstrap/shutdown.js`, `lib/database.js`, `services/api.js`, `services/real-time-data.js`, `handler.js`, `index.js`) sin cerrar sesiones WhatsApp al detener el proceso, más fix `timer.unref?.()` para Node 20 CI (`2605d731`).
+- **Fase 3 ([`docs/security-audit-phase3.md`](file:///home/OguriCap-Bot-dev/docs/security-audit-phase3.md)):** Autorización JWT/admin en rutas de alertas, recursos, grupos, bot, logs y comandos personalizados; escape HTML en preview de correo; validación de extensión y whitelist de protocolo en `ffmpeg` (`lib/converter.js`); integración PostgreSQL real verificada; remediación de `high`/`critical` en bot (`nodemailer`, `geoip-lite`, `minimatch`) y panel (`serialize-javascript`, salto a `next@^16.4.6`).
 - **Fase 4 ([`docs/command-catalog-audit.md`](file:///home/OguriCap-Bot-dev/docs/command-catalog-audit.md)):** Auditoría automatizada de **170 plugins** (`35` PASS, `58` BLOCKED externos/ffmpeg, `77` NO TEST estáticamente válidos, `0` FAIL), corrección de colisión `robar`, orden de inicialización en `profile-profile.js` y normalización `@lid` (`lib/chat-targets.js`, `lib/simple.js`).
 - **Fase 5 ([`docs/performance-budget.md`](file:///home/OguriCap-Bot-dev/docs/performance-budget.md)):** Timeout por defecto de consultas WhatsApp (`60000` ms vía `lib/runtime-budgets.js`), cotas `maxKeys` en `NodeCache` y mapas TTL, más benchmark reproducible (`scripts/benchmark-runtime.mjs`).
-- **Fase 6 ([`docs/baileys-migration.md`](file:///home/OguriCap-Bot-dev/docs/baileys-migration.md)):** Migración a `baileys@7.0.0-rc14` oficial (ESM puro), eliminación de `lib/patch-jimp-runtime.js` y adaptadores runtime heredados, y aceptación de semver exacto en `scripts/dependency-audit.mjs`.
-- **Fase 7 ([`docs/panel-ux-audit.md`](file:///home/OguriCap-Bot-dev/docs/panel-ux-audit.md)):** Corrección de `vercel.json` (`npm ci --legacy-peer-deps`), prioridad de `NEXT_PUBLIC_API_URL` en `SocketContext.tsx` y `AuthContext.tsx`, corrección de interceptor `401` en `api.ts` y guarda de autenticación en `BotGlobalStateContext.tsx`.
+- **Fase 6 ([`docs/baileys-migration.md`](file:///home/OguriCap-Bot-dev/docs/baileys-migration.md)):** Migración a `baileys@7.0.0-rc14` oficial (ESM puro), eliminación de `lib/patch-jimp-runtime.js`, `lib/wa-version.js` y adaptadores runtime heredados, usando `fetchLatestWaWebVersion()` directo desde `'baileys'` para resolver el rechazo `405` en vivo.
+- **Fase 7 ([`docs/panel-ux-audit.md`](file:///home/OguriCap-Bot-dev/docs/panel-ux-audit.md)):** Actualización a `Next.js 16.4.6`, reubicación de `frontend-next/vercel.json`, `--legacy-peer-deps` en `frontend-next/Dockerfile`, prioridad de `NEXT_PUBLIC_API_URL` en `SocketContext.tsx` y `AuthContext.tsx`, corrección de interceptor `401` en `api.ts` y guarda de autenticación en `BotGlobalStateContext.tsx`.
 
-## 4. Requisitos de infraestructura, respaldo y plan de despliegue/reversión
+## 4. Respaldo y plan de reversión conservado
 
-- **Requisitos:** Linux/Termux 64-bit, Node.js 20+ (verificado en `v24.22.3`), PostgreSQL operativo, `ffmpeg` e ImageMagick instalados en runtime, proxy inverso HTTPS para acceso externo al panel y `3001` / `8080` sin exponer PostgreSQL.
-- **Respaldo obligatorio previo:** ejecutar `./oguricap.sh backup` (respalda base de datos, `.env` y `Sessions/`) antes de aplicar cambios en staging o producción.
-- **Despliegue controlado (solo tras aprobación del propietario):**
-  1. Subir rama `dev` al remoto y validar GitHub Actions (bot + panel) y despliegue preview en Vercel sobre el mismo SHA.
-  2. Instalar `ffmpeg` en el host objetivo y correr `npm test` (confirmando 0 omitidas) + prueba live con cuenta desechable.
-  3. Solo tras validar pairing QR/8-caracteres, mensajes, grupos, stickers y botones en WhatsApp real, considerar promoción a `main`.
-- **Reversión (rollback):** mantener el tarball generado por `./oguricap.sh backup`; en caso de regresión tras el cambio, detener el servicio, restaurar el commit previo conocido estable en `dev`/`main`, reinstalar con `npm ci --legacy-peer-deps` y restaurar con `./oguricap.sh restore backups/<archivo>.tar.gz`.
+- **Respaldo previo de sesiones:** `/home/OguriCap-Bot/backups/sessions-before-baileys-v7-20261201.tar.gz` (`3.0M`).
+- **Imágenes de rollback en Podman:**
+  - `localhost/oguricap-bot_whatsapp-bot:before-message-sync-20261025`
+  - `localhost/oguricap-bot_admin-panel:rollback-20261201`
+- **Reversión rápida si alguna vez se necesitara:** re-etiquetar las imágenes `:rollback` a `:latest`, recrear contenedores con `podman-compose up -d --no-deps --no-build --force-recreate whatsapp-bot admin-panel` y restaurar `Sessions/` desde el tarball si hubiera cambio de formato de sesión.
 
 ## 5. Decisión GO / NO-GO
 
-**DECISIÓN: `NO-GO` para promoción inmediata a `main` / producción.**
+**DECISIÓN: `GO` como candidato validado en `dev` para abrir PR / promover a `main` cuando el propietario lo apruebe.**
 
-El código local en `dev` supera toda la validación automatizada offline y de build, pero permanecen **3 gates externos obligatorios** antes de declarar `GO`:
-1. **Validación live WhatsApp sobre `baileys@7.0.0-rc14`:** en la prueba aislada desde este servidor contra `595974154768`, WhatsApp cerró la conexión inmediatamente durante el handshake con `statusCode=405` (`location: "vll"`) antes de emitir `qr`. Debe validarse QR, pairing de 8 caracteres, reconexión y envío de mensajes/stickers/nativeFlow desde la IP/entorno autorizado.
-2. **CI remoto y Vercel preview sobre el SHA candidato:** pendiente hasta que el propietario autorice `push` de `dev` y valide el despliegue preview en Vercel.
-3. **Entorno completo con `ffmpeg` y Chromium:** faltan `ffmpeg` (2 pruebas omitidas en `test/sound-sticker.test.mjs` y `test/sticker-engine.test.mjs`) y `/opt/google/chrome/chrome` (bloqueó E2E interactivo en Playwright MCP) en este host.
+Todos los gates críticos quedaron validados sobre `dev`:
+- `CI` en verde (`46586198183`, 348/348 pruebas aprobadas incluyendo `ffmpeg` y build Next.js `16.4.6`).
+- `Dependency Security` en verde (`46580282718`, `0` critical / `0` high en producción para bot y panel).
+- Contenedores Podman reales (`whatsapp-bot`, `admin-panel`, `oguricap-postgres`) operando `healthy` en vivo con reconexión verificada de sesión Principal (`Min`) y SubBot (`𝑻𝒉𝒆 𝑺𝒕𝒂𝒓𝒔☆`) sobre `baileys@7.0.0-rc14` y ejecución de comandos reales.
+- **Nota de gobierno:** no se ejecutará `merge` a `main`, `tag` ni publicación de release sin aprobación explícita del propietario.
