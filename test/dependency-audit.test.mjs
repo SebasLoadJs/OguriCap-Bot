@@ -12,6 +12,8 @@ test('both committed lockfiles match manifests',()=>{
 test('reject lock drift and unpinned Baileys',()=>{
  assert.equal(checkLock({dependencies:{a:'1'}},{lockfileVersion:3,packages:{'':{dependencies:{a:'2'}}}}).length,1)
  assert.equal(checkLock({dependencies:{baileys:'latest'}},{lockfileVersion:3,packages:{'':{dependencies:{baileys:'latest'}}}}).length,1)
+ assert.equal(checkLock({dependencies:{baileys:'^7.0.0-rc14'}},{lockfileVersion:3,packages:{'':{dependencies:{baileys:'^7.0.0-rc14'}}}}).length,1)
+ assert.deepEqual(checkLock({dependencies:{baileys:'7.0.0-rc14'}},{lockfileVersion:3,packages:{'':{dependencies:{baileys:'7.0.0-rc14'}}}}),[])
 })
 test('audit errors are not interpreted as zero vulnerabilities',()=>{
  assert.throws(()=>summarizeAudit({error:{message:'offline'}}))

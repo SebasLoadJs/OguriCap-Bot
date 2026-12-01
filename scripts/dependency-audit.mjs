@@ -12,7 +12,12 @@ export function checkLock(manifest,lock) {
    if(declared[name]!==locked[name])errors.push(key+': '+name+' differs between manifest and lock')
   }
  }
- if(manifest.dependencies?.baileys && !/#[a-f0-9]{40}$/i.test(manifest.dependencies.baileys))errors.push('Baileys must be pinned to a full commit SHA')
+ if(manifest.dependencies?.baileys){
+  const spec=manifest.dependencies.baileys
+  const isPinnedSha=/#[a-f0-9]{40}$/i.test(spec)
+  const isPinnedSemver=/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(spec)
+  if(!isPinnedSha&&!isPinnedSemver)errors.push('Baileys must be pinned to an exact version or full commit SHA')
+ }
  return errors
 }
 

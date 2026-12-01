@@ -2,15 +2,14 @@ import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState, captureConnectionUpdates } from '../lib/connection-health.js'
 import { resolveWaQueryTimeoutMs, setBoundedTtlEntry } from '../lib/runtime-budgets.js'
 import { shouldExpireSubbotAuth, isCurrentSubbotOpen, subbotSessionLeases, subbotShutdownRegistry } from '../lib/subbot-lifecycle.js'
-import baileys from "baileys"
-import { proto, generateWAMessageFromContent } from "baileys"
-
-const {
+import {
+  proto,
+  generateWAMessageFromContent,
   useMultiFileAuthState,
   DisconnectReason,
   makeCacheableSignalKeyStore,
   fetchLatestBaileysVersion,
-} = baileys
+} from "baileys"
 
 import qrcode from "qrcode"
 import NodeCache from "node-cache"

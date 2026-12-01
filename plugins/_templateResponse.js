@@ -1,6 +1,4 @@
-import baileys from 'baileys'
-
-const { proto, generateWAMessage, areJidsSameUser } = baileys.default || baileys
+import { proto, generateWAMessage, areJidsSameUser } from 'baileys'
 const BRIDGE_ENABLED = process.env.INTERACTIVE_BRIDGE === '1'
 
 function getInteractivePayload(message = {}) {

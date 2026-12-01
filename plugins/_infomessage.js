@@ -1,4 +1,4 @@
-let WAMessageStubType = (await import('baileys')).default
+import { WAMessageStubType } from 'baileys'
 import chalk from 'chalk'
 import fs from 'fs'
 import path from 'path'

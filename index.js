@@ -1,7 +1,7 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { createShutdownCoordinator } from './src/bootstrap/shutdown.js'
 import { resolveWaQueryTimeoutMs } from './lib/runtime-budgets.js'
-import { normalizeBaileysModule } from './src/adapters/whatsapp/module-contract.js'
+import { proto, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from 'baileys'
 import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
@@ -9,7 +9,6 @@ process.env.TZ = process.env.TZ || 'America/Argentina/Buenos_Aires'
 import 'dotenv/config'
 if (!process.env.JWT_SECRET) { console.error('FATAL: JWT_SECRET is not set'); process.exit(1) }
 import { logger, logEvent, connectedAccount } from './lib/logger.js'
-import './lib/patch-jimp-runtime.js'
 import './settings.js'
 import './plugins/_allfake.js'
 import cfonts from 'cfonts'
@@ -32,8 +31,6 @@ import { makeWASocket, protoType, serialize } from './lib/simple.js'
 import store from './lib/store.js'
 import qrcode from 'qrcode'
 import { format } from 'util'
-const baileysApi = normalizeBaileysModule(await import('baileys'))
-const { proto, DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } = baileysApi
 import pkg from 'google-libphonenumber'
 const { PhoneNumberUtil } = pkg
 const phoneUtil = PhoneNumberUtil.getInstance()

@@ -114,3 +114,14 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `node --check`: exit `0` (`SYNTAX_OK`).
   - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo prueba de contrato y enlace `store.bind` en `test/baileys-candidate.test.mjs`.
 
+### Fase 6 (continuación): Migración a `baileys@7.0.0-rc14` oficial y retiro de adaptadores CJS (`VALIDADO` offline; gate live `PENDIENTE`)
+- Cambios implementados:
+  1. **Actualización de transporte (`package.json`, `package-lock.json`):** reemplazo del fork `GataNina-Li/Baileys#36273665` por el paquete oficial `baileys@7.0.0-rc14` (`WhiskeySockets/Baileys` en npm) y eliminación de `allowScripts`. [`scripts/dependency-audit.mjs`](file:///home/OguriCap-Bot-dev/scripts/dependency-audit.mjs) ahora acepta semver exacto fijado o SHA de 40 caracteres para `baileys`.
+  2. **Retiro de adaptadores legacy y uso de ESM directo:** eliminado `lib/patch-jimp-runtime.js`; retirado `normalizeBaileysModule` de runtime en [`index.js`](file:///home/OguriCap-Bot-dev/index.js) y [`lib/store.js`](file:///home/OguriCap-Bot-dev/lib/store.js); retirado fallback `baileys.default` / `makeWALegacySocket` en [`lib/simple.js`](file:///home/OguriCap-Bot-dev/lib/simple.js), [`handler.js`](file:///home/OguriCap-Bot-dev/handler.js), [`plugins/sockets-serbot.js`](file:///home/OguriCap-Bot-dev/plugins/sockets-serbot.js), [`plugins/_allfake.js`](file:///home/OguriCap-Bot-dev/plugins/_allfake.js), [`plugins/_infomessage.js`](file:///home/OguriCap-Bot-dev/plugins/_infomessage.js), [`plugins/_templateResponse.js`](file:///home/OguriCap-Bot-dev/plugins/_templateResponse.js), [`plugins/tools-tenor.js`](file:///home/OguriCap-Bot-dev/plugins/tools-tenor.js) y [`scripts/check-whatsapp-capabilities.mjs`](file:///home/OguriCap-Bot-dev/scripts/check-whatsapp-capabilities.mjs) (y eliminado import sin uso en [`plugins/downloads-pinterest.js`](file:///home/OguriCap-Bot-dev/plugins/downloads-pinterest.js)).
+- Verificación:
+  - `node scripts/check-whatsapp-capabilities.mjs`: `nativeFlow: true`, `carousel: true`, `poll: true`, `event: true`, `album: true`, `stickerPack: true`, `liveDeliveryVerified: false`.
+  - `node scripts/check-baileys-candidate.mjs .`: `missing: []`, `legacyDefaultNamespace: false`, `modernNamedExports: true`, `legacySocket: false`, `stickerPack: true`, `nativeFlow: true`.
+  - `node scripts/dependency-audit.mjs check .`: `Lockfile manifest consistency verified`.
+  - `npm audit --omit=dev --json`: `6` high, `12` moderate, `0` critical (`18` total); `npm audit --json`: `7` high, `14` moderate, `0` critical (`21` total).
+  - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**.
+

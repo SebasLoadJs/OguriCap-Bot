@@ -16,9 +16,7 @@ import { randomUUID } from "node:crypto"
 import { renderCommandError, renderPermission, safeReact } from "./lib/oguri-ui.js"
 
 
-const baileys = await import("baileys")
-const proto = baileys.default?.proto || baileys.proto
-const areJidsSameUser = baileys.areJidsSameUser || baileys.default?.areJidsSameUser
+import { proto, areJidsSameUser } from "baileys"
 const isNumber = Number.isFinite
 // Moved outside handler for better performance
 
