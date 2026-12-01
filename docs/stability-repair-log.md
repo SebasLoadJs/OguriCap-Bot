@@ -136,3 +136,15 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `node scripts/dependency-audit.mjs check .`: `Lockfile manifest consistency verified`.
   - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**.
 
+### Fase 8: Validación integrada y candidato de release (`NO-GO` para producción directa por gates externos pendientes)
+- Entregable: creado [`docs/release-candidate-report.md`](file:///home/OguriCap-Bot-dev/docs/release-candidate-report.md) con matriz consolidada de verificación, resumen de commits en `origin/dev..HEAD`, inventario de auditorías (`security`, `command-catalog`, `performance`, `baileys`, `panel-ux`), requisitos de infraestructura y plan de respaldo/reversión.
+- Verificación integrada sobre `dev`:
+  - `node scripts/dependency-audit.mjs check .` y `check frontend-next`: `Lockfile manifest consistency verified`.
+  - `node --check` sobre JS/MJS/CJS fuera de `frontend-next/`: `SYNTAX_OK`.
+  - `cd frontend-next && npx tsc --noEmit`: `TSC_OK`.
+  - `node scripts/check-whatsapp-capabilities.mjs` y `node scripts/check-baileys-candidate.mjs .`: `missing: []`, `modernNamedExports: true`, `stickerPack: true`, `nativeFlow: true`.
+  - `npm audit --omit=dev --json`: raíz (`0` critical, `6` high, `12` moderate, `18` total); `frontend-next` (`1` critical, `2` high, `4` moderate, `7` total).
+  - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por `# FFmpeg not installed`)**.
+  - Higiene git (`git ls-files` + `git diff origin/dev..HEAD`): sin secretos, credenciales ni logs rastreados; `/home/OguriCap-Bot` intacto.
+- Decisión: **`NO-GO` a `main`/producción** hasta superar prueba live de WhatsApp (bloqueada en este host por `statusCode=405`), CI remoto + Vercel sobre SHA subido, y pruebas con `ffmpeg` y Chromium disponibles.
+
