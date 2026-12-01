@@ -152,8 +152,6 @@ import('./services/init-admin.js').catch(err => {
 });
 
 const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions)
-const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, maxKeys: 5000 })
-const userDevicesCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, maxKeys: 5000 })
 const { version } = await fetchLatestWaWebVersion()
 console.log(chalk.cyan(`[ ✿ ] WhatsApp Web version: ${version.join('.')}`))
 let phoneNumber = global.botNumber
@@ -280,9 +278,7 @@ const connectionOptions = {
       return ""
     }
   },
-  msgRetryCounterCache: msgRetryCounterCache || new Map(),
-  userDevicesCache: userDevicesCache || new Map(),
-  cachedGroupMetadata: (jid) => global.conn.chats[jid] ?? {},
+  cachedGroupMetadata: async (jid) => global.conn?.chats?.[jid]?.metadata,
   version: version,
   keepAliveIntervalMs: 25000,
   maxIdleTimeMs: 0,
