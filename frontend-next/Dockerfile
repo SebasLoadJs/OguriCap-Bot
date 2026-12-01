@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Copiar archivos de dependencias
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 # ============================================
 # Builder stage
