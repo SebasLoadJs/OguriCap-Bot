@@ -72,7 +72,6 @@ export function createShutdownCoordinator({
             timedOut = true
             resolve('timeout')
           }, effectiveTimeoutMs)
-          timer.unref?.()
         })
 
         await Promise.race([workPromise, timeoutPromise])
