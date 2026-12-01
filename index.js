@@ -1,7 +1,7 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { createShutdownCoordinator } from './src/bootstrap/shutdown.js'
 import { resolveWaQueryTimeoutMs } from './lib/runtime-budgets.js'
-import { proto, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from 'baileys'
+import { proto, DisconnectReason, useMultiFileAuthState, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from 'baileys'
 import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
@@ -154,9 +154,7 @@ import('./services/init-admin.js').catch(err => {
 const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions)
 const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, maxKeys: 5000 })
 const userDevicesCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, maxKeys: 5000 })
-// fetchLatestBaileysVersion del fork está roto (devuelve versión vieja → 405); usar resolver propio.
-const { getWAVersion } = await import('./lib/wa-version.js')
-const version = await getWAVersion()
+const { version } = await fetchLatestWaWebVersion()
 console.log(chalk.cyan(`[ ✿ ] WhatsApp Web version: ${version.join('.')}`))
 let phoneNumber = global.botNumber
 const methodCodeQR = process.argv.includes("qr")
@@ -1569,10 +1567,9 @@ async function reloadHandlerInternal(restatConn) {
     
     // Recargar configuración del panel antes de reconectar (preferir in-memory/DB)
     let currentOptions = { ...connectionOptions }
-    // Refrescar versión de WA Web en cada reconexión (si WhatsApp la sube en caliente, evita 405).
     try {
-      const { getWAVersion } = await import('./lib/wa-version.js')
-      currentOptions.version = await getWAVersion()
+      const { version: latestVersion } = await fetchLatestWaWebVersion()
+      if (latestVersion) currentOptions.version = latestVersion
     } catch {}
     try {
       const inMemoryWhatsapp = global.db?.data?.panel?.whatsapp || null

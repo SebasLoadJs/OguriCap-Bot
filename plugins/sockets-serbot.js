@@ -8,7 +8,7 @@ import {
   useMultiFileAuthState,
   DisconnectReason,
   makeCacheableSignalKeyStore,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } from "baileys"
 
 import qrcode from "qrcode"
@@ -21,7 +21,6 @@ import util from 'util'
 import * as ws from 'ws'
 const { CONNECTING } = ws
 import { makeWASocket } from '../lib/simple.js'
-import { getWAVersion } from '../lib/wa-version.js'
 import { getSubbotCapacityInfo } from '../lib/subbot-capacity.js'
 import { fileURLToPath } from 'url'
 import { sendTemplateNotification } from '../services/notification/index.js'
@@ -446,8 +445,7 @@ export async function yukiJadiBot(options) {
     let disposeStartup = () => { unregisterShutdown(); releaseSession() }
     unregisterShutdown = subbotShutdownRegistry.register(() => disposeStartup())
     try {
-      // fetchLatestBaileysVersion del fork está roto (versión vieja → 405); usar resolver propio.
-      let version = await getWAVersion()
+      const { version } = await fetchLatestWaWebVersion()
       if (global.__oguriShuttingDown) { disposeStartup(); resolveOnce({ success: false, error: 'shutting_down' }); return }
       const msgRetry = (MessageRetryMap) => { }
       const msgRetryCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, maxKeys: 1000 })
