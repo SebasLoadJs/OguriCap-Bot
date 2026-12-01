@@ -118,12 +118,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
     const envUrl = (process.env.NEXT_PUBLIC_API_URL || '').trim();
     let serverUrl = '';
-    
-    if (process.env.NODE_ENV === 'production') {
-      const origin = typeof window !== 'undefined' ? window.location.origin : envUrl;
+
+    if (envUrl) {
+      serverUrl = envUrl;
+    } else if (process.env.NODE_ENV === 'production') {
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
       serverUrl = origin.replace(':3000', ':3001');
     } else {
-      serverUrl = envUrl || 'http://localhost:8080';
+      serverUrl = 'http://localhost:8080';
     }
     
     const newSocket = io(serverUrl, {

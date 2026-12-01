@@ -180,7 +180,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = async () => {
     // Revoke refresh token server-side (fire-and-forget)
     const currentToken = token || localStorage.getItem('token');
-    fetch('/api/auth/logout', {
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
+    fetch(`${apiBase}/api/auth/logout`, {
       method: 'POST',
       credentials: 'include',
       headers: currentToken ? { Authorization: `Bearer ${currentToken}` } : {},
@@ -197,8 +198,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const changePassword = async (currentPassword: string, newPassword: string) => {
     try {
       // Usar el endpoint del sistema JWT
-      const response = await fetch('/api/auth/change-password', {
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
+      const response = await fetch(`${apiBase}/api/auth/change-password`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
@@ -240,8 +243,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const resetPassword = async (username: string, whatsappNumber: string) => {
     try {
       // Usar el endpoint del sistema JWT
-      const response = await fetch('/api/auth/reset-password', {
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
+      const response = await fetch(`${apiBase}/api/auth/reset-password`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json'
         },

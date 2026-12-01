@@ -125,3 +125,14 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `npm audit --omit=dev --json`: `6` high, `12` moderate, `0` critical (`18` total); `npm audit --json`: `7` high, `14` moderate, `0` critical (`21` total).
   - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**.
 
+### Fase 7: Panel web, Vercel, estado en tiempo real y UX (`VALIDADO` local; Vercel remoto y browser Chromium `BLOQUEADO` por entorno)
+- Cambios implementados:
+  1. **Instalación determinista en Vercel ([`vercel.json`](file:///home/OguriCap-Bot-dev/vercel.json)):** actualizado `installCommand` a `cd frontend-next && npm ci --legacy-peer-deps --no-audit --no-fund`.
+  2. **Sincronización HTTP/Socket.IO y auth cross-origin:** [`SocketContext.tsx`](file:///home/OguriCap-Bot-dev/frontend-next/src/contexts/SocketContext.tsx) ahora prioriza `NEXT_PUBLIC_API_URL` en producción antes del fallback de origen; [`AuthContext.tsx`](file:///home/OguriCap-Bot-dev/frontend-next/src/contexts/AuthContext.tsx) prefija `NEXT_PUBLIC_API_URL` y envía `credentials: 'include'` en `logout`/`changePassword`/`resetPassword`; [`api.ts`](file:///home/OguriCap-Bot-dev/frontend-next/src/services/api.ts) evita `/api/auth/refresh` cuando falla `/api/auth/login`; [`BotGlobalStateContext.tsx`](file:///home/OguriCap-Bot-dev/frontend-next/src/contexts/BotGlobalStateContext.tsx) exige `isAuthenticated` antes de consultar el estado global; eliminado `frontend-next/src/contexts/BotStateContext.tsx` (0 bytes, sin referencias).
+  3. **Auditoría documentada:** creada [`docs/panel-ux-audit.md`](file:///home/OguriCap-Bot-dev/docs/panel-ux-audit.md) con resultados de rutas, UX/accesibilidad y revisión de `README.md`.
+- Verificación:
+  - `npx tsc --noEmit` y `npm run build` en `frontend-next/`: exit `0`.
+  - Smoke HTTP local (`http://127.0.0.1:3105`): `HTTP 200` y `NEXT_ERR=0` en `/`, `/login`, `/dashboard`, `/bot`, `/subbots`, `/plugins` y `/configuracion`. Playwright MCP reportó falta de binario `/opt/google/chrome/chrome` en el host.
+  - `node scripts/dependency-audit.mjs check .`: `Lockfile manifest consistency verified`.
+  - `npm test`: exit `0`, **348 pruebas en 45 suites (346 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**.
+

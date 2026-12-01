@@ -66,8 +66,15 @@ class ApiService {
         const status = error?.response?.status
         const config = error?.config
 
-        // Auth: try silent refresh on 401, hard fail on 403
-        if (status === 401 && typeof window !== 'undefined' && config && !(config as any).__isRefresh) {
+        // Auth: try silent refresh on 401 (except login itself), hard fail on 403
+        const requestUrl = String(config?.url || '')
+        if (
+          status === 401 &&
+          typeof window !== 'undefined' &&
+          config &&
+          !(config as any).__isRefresh &&
+          !requestUrl.includes('/api/auth/login')
+        ) {
           try {
             const refreshRes = await this.api.post(
               '/api/auth/refresh',

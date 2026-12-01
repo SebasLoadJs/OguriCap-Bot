@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { useAuth } from './AuthContext';
 import { useSocketConnection } from './SocketContext';
 import api from '@/services/api';
 
@@ -16,10 +17,12 @@ const BotGlobalStateContext = createContext<BotGlobalStateContextType | undefine
 export const BotGlobalStateProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [isGloballyOn, setIsGloballyOn] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const { isAuthenticated } = useAuth();
   const { socket, isConnected } = useSocketConnection();
 
   // Función para obtener el estado actual del servidor
-  const refreshGlobalState = async () => {
+  const refreshGlobalState = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const response = await api.getBotGlobalState();
       setIsGloballyOn(response?.isOn !== false);
@@ -27,7 +30,7 @@ export const BotGlobalStateProvider: React.FC<{ children: ReactNode }> = ({ chil
       console.error('Error fetching global bot state:', error);
       setIsGloballyOn(false);
     }
-  };
+  }, [isAuthenticated]);
 
   // Función para cambiar el estado global
   const setGlobalState = async (isOn: boolean) => {
@@ -58,10 +61,10 @@ export const BotGlobalStateProvider: React.FC<{ children: ReactNode }> = ({ chil
     }
   };
 
-  // Cargar estado inicial
+  // Cargar estado inicial cuando la sesión está autenticada
   useEffect(() => {
-    refreshGlobalState();
-  }, []);
+    void refreshGlobalState();
+  }, [refreshGlobalState]);
 
   // Escuchar cambios via Socket.IO
   useEffect(() => {
@@ -86,9 +89,9 @@ export const BotGlobalStateProvider: React.FC<{ children: ReactNode }> = ({ chil
   // Refrescar estado cuando se reconecta el socket
   useEffect(() => {
     if (isConnected) {
-      refreshGlobalState();
+      void refreshGlobalState();
     }
-  }, [isConnected]);
+  }, [isConnected, refreshGlobalState]);
 
   // Escuchar eventos personalizados del navegador para sincronización
   useEffect(() => {
