@@ -90,9 +90,7 @@ const nextConfig = {
     return config;
   },
 
-  experimental: {
-    serverComponentsExternalPackages: [],
-  },
+  serverExternalPackages: [],
 
   output: 'standalone',
 
@@ -120,7 +118,6 @@ const nextConfig = {
   compress: true,
   trailingSlash: false,
   poweredByHeader: false,
-  swcMinify: true,
   generateEtags: false,
 };
 
