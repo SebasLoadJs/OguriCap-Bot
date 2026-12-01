@@ -1,5 +1,6 @@
 import {logEvent,connectedAccount} from '../lib/logger.js'
 import { connectionState, captureConnectionUpdates } from '../lib/connection-health.js'
+import { resolveWaQueryTimeoutMs, setBoundedTtlEntry } from '../lib/runtime-budgets.js'
 import { shouldExpireSubbotAuth, isCurrentSubbotOpen, subbotSessionLeases, subbotShutdownRegistry } from '../lib/subbot-lifecycle.js'
 import baileys from "baileys"
 import { proto, generateWAMessageFromContent } from "baileys"
@@ -113,14 +114,14 @@ function resolveSubbotSessionDirByPhone(phoneDigits) {
         const full = path.join(root, fromRec)
         const st = fs.lstatSync(full)
         if (st.isDirectory() && !st.isSymbolicLink()) {
-          __subbotSessionDirCache.set(digits, { dir: fromRec, ts: now })
+          setBoundedTtlEntry(__subbotSessionDirCache, digits, { dir: fromRec, ts: now }, { maxEntries: 500, ttlMs: 30000, now })
           return fromRec
         }
       }
     } catch {}
 
     if (!fs.existsSync(root)) {
-      __subbotSessionDirCache.set(digits, { dir: null, ts: now })
+      setBoundedTtlEntry(__subbotSessionDirCache, digits, { dir: null, ts: now }, { maxEntries: 500, ttlMs: 30000, now })
       return digits
     }
 
@@ -141,7 +142,7 @@ function resolveSubbotSessionDirByPhone(phoneDigits) {
       const phone = normalizeWhatsAppNumber(base)
       if (!phone || phone !== digits) continue
 
-      __subbotSessionDirCache.set(digits, { dir: dirName, ts: now })
+      setBoundedTtlEntry(__subbotSessionDirCache, digits, { dir: dirName, ts: now }, { maxEntries: 500, ttlMs: 30000, now })
 
       // Backfill mapping
       try {
@@ -171,7 +172,7 @@ function resolveSubbotSessionDirByPhone(phoneDigits) {
       return dirName
     }
 
-    __subbotSessionDirCache.set(digits, { dir: null, ts: now })
+    setBoundedTtlEntry(__subbotSessionDirCache, digits, { dir: null, ts: now }, { maxEntries: 500, ttlMs: 30000, now })
     return digits
   } catch {
     return normalizeWhatsAppNumber(phoneDigits) || ''
@@ -450,7 +451,7 @@ export async function yukiJadiBot(options) {
       let version = await getWAVersion()
       if (global.__oguriShuttingDown) { disposeStartup(); resolveOnce({ success: false, error: 'shutting_down' }); return }
       const msgRetry = (MessageRetryMap) => { }
-      const msgRetryCache = new NodeCache()
+      const msgRetryCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, maxKeys: 1000 })
       disposeStartup = () => { unregisterShutdown(); msgRetryCache.close(); releaseSession() }
       try { fs.mkdirSync(pathYukiJadiBot, { recursive: true }) } catch { }
       const { state, saveState, saveCreds } = await useMultiFileAuthState(pathYukiJadiBot)
@@ -467,7 +468,7 @@ export async function yukiJadiBot(options) {
         markOnlineOnConnect: false,
         syncFullHistory: false,
         connectTimeoutMs: 60000,
-        defaultQueryTimeoutMs: 0,
+        defaultQueryTimeoutMs: resolveWaQueryTimeoutMs(process.env.WA_QUERY_TIMEOUT_MS),
         keepAliveIntervalMs: 30000,
         maxIdleTimeMs: 120000
       }

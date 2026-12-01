@@ -1,5 +1,6 @@
 import { createPluginRegistry } from './src/core/commands/plugin-registry.js'
 import { createShutdownCoordinator } from './src/bootstrap/shutdown.js'
+import { resolveWaQueryTimeoutMs } from './lib/runtime-budgets.js'
 import { pruneTemp } from './lib/temp-cleanup.js'
 import { shouldReconnectMain, createReconnectGate, createConnectionRevision, connectionState, captureConnectionUpdates } from './lib/connection-health.js'
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1'
@@ -153,8 +154,8 @@ import('./services/init-admin.js').catch(err => {
 });
 
 const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions)
-const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600 })
-const userDevicesCache = new NodeCache({ stdTTL: 1800, checkperiod: 300 })
+const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, maxKeys: 5000 })
+const userDevicesCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, maxKeys: 5000 })
 // fetchLatestBaileysVersion del fork está roto (devuelve versión vieja → 405); usar resolver propio.
 const { getWAVersion } = await import('./lib/wa-version.js')
 const version = await getWAVersion()
@@ -273,7 +274,7 @@ const connectionOptions = {
   generateHighQualityLinkPreview: true,
   syncFullHistory: false,
   connectTimeoutMs: 60000,
-  defaultQueryTimeoutMs: 0,
+  defaultQueryTimeoutMs: resolveWaQueryTimeoutMs(process.env.WA_QUERY_TIMEOUT_MS),
   getMessage: async (key) => {
     try {
       let jid = jidNormalizedUser(key.remoteJid)

@@ -94,3 +94,13 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - `node --check`: exit `0` (`SYNTAX_OK`).
   - `npm test`: exit `0`, **345 pruebas en 45 suites (343 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 4 nuevas pruebas en `test/command-audit.test.mjs`.
 
+### Fase 5: Rendimiento y recursos (`VALIDADO` en cargas sintéticas y límites en runtime)
+- Skills aplicadas: `nodejs-backend-patterns`, `supabase-postgres-best-practices`, `systematic-debugging`, `test-driven-development`, `verification-before-completion`.
+- Cambios implementados:
+  1. **Presupuestos acotados (`lib/runtime-budgets.js`):** `resolveWaQueryTimeoutMs` (por defecto `60000` ms, rango `10000..180000` ms, reemplaza `defaultQueryTimeoutMs: 0` en `index.js` y `plugins/sockets-serbot.js`) y `setBoundedTtlEntry` (expiración TTL y evicción FIFO acotada).
+  2. **Límites de memoria en cachés (`index.js`, `plugins/sockets-serbot.js`):** `msgRetryCounterCache` y `userDevicesCache` con `maxKeys: 5000`; `msgRetryCache` de subbots con `stdTTL: 1800, checkperiod: 300, maxKeys: 1000`; `__subbotSessionDirCache` acotado a `500` entradas (`ttlMs: 30000`).
+  3. **Benchmark reproducible y presupuesto documentado (`scripts/benchmark-runtime.mjs`, `docs/performance-budget.md`):** `108.43 ms` para `5000` comandos + `20` subbots sintéticos + backpressure de cola (`80` aceptados, `40` rechazados), `RSS 48.82 -> 61.57 MB`, `HeapUsed 5.13 -> 5.97 MB`, lag p99 `10.658 ms` (resolución `10 ms`).
+- Verificación tras la última edición:
+  - `node --check`: exit `0` (`SYNTAX_OK`).
+  - `npm test`: exit `0`, **347 pruebas en 45 suites (345 aprobadas, 0 fallidas, 2 omitidas por falta de `ffmpeg`)**, incluyendo 2 nuevas pruebas en `test/runtime-budgets.test.mjs`.
+
