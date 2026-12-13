@@ -1,0 +1,35 @@
+name: Baileys VoIP candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/baileys-voip-candidate.yml'
+      - 'scripts/check-music-voip-candidate.mjs'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Resolve exact candidate in disposable checkout
+        run: npm install --save-exact baileys@7.2.1 baileys-voip@0.1.1 node-datachannel@0.33.6 --legacy-peer-deps --no-audit --no-fund
+      - name: Inspect transport and native dependencies
+        run: |
+          node scripts/check-baileys-candidate.mjs .
+          node scripts/check-whatsapp-capabilities.mjs
+          node scripts/check-music-voip-candidate.mjs
+      - name: Run existing bot suite against candidate
+        run: npm test
+      - name: Audit production dependencies
+        if: always()
+        run: npm audit --omit=dev --audit-level=high
