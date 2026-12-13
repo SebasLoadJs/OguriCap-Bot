@@ -280,13 +280,13 @@ Actualizar una tabla de tareas con fase, prioridad, archivo, estado, SHA, skills
 
 ## 9. Hoja de ruta de producto y expansión (13/12/2026)
 
-**Estado:** plan de trabajo, no implementación ni aprobación de un diseño visual definitivo. Se integra con las fases 0–8; no las sustituye. Después de estabilizar cada área, trabajar en incrementos con pruebas. Las prioridades de expansión son propuestas de secuenciación, no fechas de entrega.
+**Estado:** plan de trabajo, no certificación de implementación. El propietario aprobó conceptualmente la propuesta visual del 13/12/2026 (menú, música Download/Live, Gacha, carreras, perfil, grupos, stickers, subbots, eventos, panel y consola Aurora); la validación visual en dispositivos reales sigue pendiente. Se integra con las fases 0–8; no las sustituye. Después de estabilizar cada área, trabajar en incrementos con pruebas. Las prioridades de expansión son propuestas de secuenciación, no fechas de entrega.
 
 ### 9.1. Decisiones vigentes
 
 - Mantener Baileys oficial, Node.js ESM, PostgreSQL y el panel Next.js existentes. No reescribir el núcleo ni añadir frameworks por conveniencia. Reutilizar código probado.
 - Separar las dos experiencias musicales: **Oguri Download** (archivo) y **Oguri Live** (reproducción en llamada); **Oguri Music** es la búsqueda y gestión compartida, no un tercer motor.
-- Mantener los alias y usos actuales de `.play` y `.play2`. Añadir elección de modalidad al flujo de búsqueda, alternativa textual y accesos directos; comprobar que scripts y usuarios antiguos no pierdan el comportamiento de descarga.
+- Mantener los alias y usos actuales de `.play` y `.play2`. Primer incremento: selector explícito `.music <búsqueda>` y `.play --menu <búsqueda>`, sin cambiar las descargas directas; Live se indica como no disponible hasta validar VoIP. Añadir elección de modalidad al flujo de búsqueda, alternativa textual y accesos directos; comprobar que scripts y usuarios antiguos no pierdan el comportamiento de descarga.
 - Presentación directamente en cada plugin mediante captions, template literals, formato nativo de WhatsApp, lettering, ornamentos, emojis y meters contextualizados. No crear una nueva librería UI. Reutilizar helpers pequeños existentes donde corresponda (escape, barras, reacciones, transporte interactivo). No eliminar Celestial/`lib/oguri-ui.js` hasta inventariar y migrar sus consumidores; no confundir este trabajo con Aurora Logger.
 - Mantener identidad de Oguri Cap (Uma Musume), no la de OBEY. Los ejemplos de terceros son referencias de composición y experiencia, no textos, marcas, datos, assets ni código a copiar sin permiso.
 - Mantener coste operativo bajo; no añadir servicios de pago, Chromium ni un fork adicional por defecto. Evaluar licencias y derechos de uso antes de reutilizar código o contenido. Rechazar automatización invasiva, suplantación, spam y recuperación de contenido privado sin permiso.
@@ -330,7 +330,7 @@ Pendientes: identificar Yuli exacto, verificar licencias y revisiones SHA antes 
 ### 9.4. Fase 9A — Experiencia visual y multimedia (P1 después de baseline)
 
 - [ ] Inventariar por plugin los mensajes de uso, éxito, error, cooldown, progreso, permisos, resultados vacíos, menciones, captions y formatos nativos.
-- [ ] Proponer muestras por categoría (menú, Gacha, perfil, RPG, grupos, descargas, subbots, avisos) y aprobarlas visualmente antes de una migración masiva. No tomar las maquetas previas rechazadas como aprobadas.
+- [ ] Proponer muestras por categoría (menú, Gacha, perfil, RPG, grupos, descargas, subbots, avisos) y aprobarlas visualmente antes de una migración masiva. Usar la última propuesta aprobada conceptualmente el 13/12/2026 como referencia; no recuperar las maquetas anteriores rechazadas.
 - [ ] Mantener mensajes humanos en español; usar lettering decorativo en encabezados, no en alias, códigos, números críticos ni todos los textos. Validar contraste, saltos de línea, graphemes, ancho móvil, lectura de pantalla y fallback sencillo.
 - [ ] Conservar los comandos y sus permisos; migrar en lotes pequeños con snapshots o aserciones de mensajes y pruebas de integración. Mantener los errores internos en Aurora, referencias de error seguras para el usuario y nombre real de cuenta conectada.
 - [ ] Contrastar adaptador interactivo con API oficial (`interactive.nativeFlow`, `quick_reply`, `single_select`, `cta_url`, `cta_copy`, carruseles). No confundir `cta_call` con VoIP. Validar autorización, identificadores de acciones, caducidad y alternativa por comando.

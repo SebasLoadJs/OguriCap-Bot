@@ -160,3 +160,8 @@ Baseline 316 tests passed. Plugin policy updates from WhatsApp and the panel now
   - Podman en vivo: `whatsapp-bot`, `admin-panel` y `oguricap-postgres` `healthy`; `/api/health` `ready: true`, `bot: "connected"`; Principal (`Min`) y SubBot (`𝑻𝒉𝒆 𝑺𝒕𝒂𝒓𝒔☆`) reconectados y atendiendo comandos reales (`tt`).
 - Decisión actualizada en [`docs/release-candidate-report.md`](file:///home/OguriCap-Bot-dev/docs/release-candidate-report.md): **`GO`** (pendiente únicamente de aprobación del propietario para PR/merge a `main`).
 
+
+### 13/12/2026 — Fase 9B: selector inicial Oguri Music (IMPLEMENTADO SIN VALIDAR)
+- `plugins/downloads-play.js`: selector explícito `.music <búsqueda>` / `.play --menu <búsqueda>`; reutiliza búsqueda, IDs canónicos, adaptador interactivo y alias actuales de descarga. Texto alternativo completo; Live informa indisponibilidad y no inicia llamadas. No cambia `.play` directo ni añade dependencias.
+- `test/music-selection.test.mjs`: pruebas de opciones, validación de ID/prefijo, metadatos, alias y uso vacío. Pruebas locales focalizadas del diseño de helper aislado: 3/3; no equivalen a pruebas del repositorio. Clon local bloqueado por resolución DNS; suite completa, CI, build y WhatsApp live pendientes para este SHA. Skills consultadas: TDD, modern-javascript-patterns, security-review (parcial), verification-before-completion; no se ejecutó instalación de skills en VPS.
+- Aprobación conceptual de la última maqueta registrada en el plan. Sin cambios de transporte, sesiones, despliegue ni publicación.

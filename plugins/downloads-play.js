@@ -11,6 +11,7 @@ import { spawn, execFile } from 'child_process'
 import { pipeline } from 'stream'
 import { promisify } from 'util'
 import { createAudioCache } from '../lib/play-audio-cache.js'
+import { buildSelectButton, sendInteractiveList, interactiveEnabled } from '../lib/oguri-interactive.js'
 
 const streamPipeline = promisify(pipeline)
 const runMediaTool = promisify(execFile)
@@ -399,12 +400,40 @@ export async function prepareDownloadedVideo(input, title, expectedSeconds = 0) 
  }
 }
 
+export function buildMusicSelection(track, prefix = '#') {
+ const videoId = String(track?.videoId ?? '')
+ if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('Invalid music video ID')
+ if (typeof prefix !== 'string' || !/^[^\s\p{C}\x60]{1,16}$/u.test(prefix)) throw new Error('Invalid command prefix')
+ const clean = (value, fallback) => Array.from(String(value ?? '').replace(/[\p{C}*_~\x60]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, 120).join('') || fallback
+ const url = 'https://youtu.be/' + videoId
+ const rows = [
+  { title: 'Descargar MP3', description: 'Archivo de audio', id: prefix + 'yta ' + url },
+  { title: 'Descargar video', description: 'Archivo MP4', id: prefix + 'play2 ' + url },
+  { title: 'Nota de voz', description: 'Escuchar en el chat', id: prefix + 'play ' + url }
+ ]
+ const text = [
+  '> 𓂃 ♫ *𝐎𝐠𝐮𝐫𝐢 • 𝐌𝐮𝐬𝐢𝐜*', '',
+  '*' + clean(track.title, 'Sin título') + '*',
+  '❀ Artista › ' + clean(track.author?.name, 'Desconocido'),
+  '❀ Duración › ' + clean(track.timestamp, 'No disponible'), '',
+  '𓆩 ✦ 𓆪 *𝐃𝐨𝐰𝐧𝐥𝐨𝐚𝐝*',
+  ...rows.map(row => 'ꕥ ' + row.title + '\n' + row.id), '',
+  '𓆩 ♫ 𓆪 *𝐋𝐢𝐯𝐞*',
+  'En vivo: no disponible. Las llamadas todavía están en preparación.'
+ ].join('\n')
+ return { text, rows }
+}
+
 const handler = async (m, { conn, text, usedPrefix, command }) => {
  const safeReact = async (emoji) => {
   try { await m.react(emoji) } catch {}
  }
 
  try {
+  text = String(text ?? '').trim()
+  const showSelection = command === 'music' || (command === 'play' && /^--menu(?:\s|$)/i.test(text))
+  if (showSelection && command === 'play') text = text.replace(/^--menu(?:\s+|$)/i, '').trim()
+  if (showSelection && (!text || text.length > 200)) return conn.reply(m.chat, '❀ Escribe el nombre de una canción (hasta 200 caracteres). Ejemplo: ' + usedPrefix + 'music Blue Bird', m)
   if (!text.trim()) return conn.reply(m.chat, `[PLAY_QUERY_REQUIRED] ❀ Ingresa el nombre de una canción o un vídeo musical.`, m)
   if (isYoutubeShortUrl(text)) return conn.reply(m.chat, `[PLAY_SHORTS_NOT_ALLOWED] ⚠ Los Shorts no están permitidos; usa una canción o vídeo musical normal.`, m)
   await safeReact('🕒')
@@ -417,6 +446,13 @@ let result = wantsVideo
  ? videos.find(video => video && (!video.type || video.type === 'video') && /^[A-Za-z0-9_-]{11}$/.test(String(video.videoId || '')) && !isYoutubeShortUrl(video.url) && (!videoMatch || video.videoId === videoMatch[1]))
  : selectMusicVideo(videos, videoMatch ? videoMatch[1] : null)
 if (!result) throw wantsVideo ? '❀ No se encontró un video para esa búsqueda.' : '[PLAY_NO_RELATED_MUSIC] ꕥ No se encontró una canción o vídeo musical relacionado. Shorts, canales y playlists están excluidos.'
+if (showSelection) {
+ if (result.seconds > 1800) throw '[PLAY_DURATION_LIMIT] ⚠ El contenido supera el límite de 30 minutos.'
+ const selection = buildMusicSelection(result, usedPrefix || '#')
+ await sendInteractiveList(conn, m, { text: selection.text, footer: 'Oguri Music', buttons: buildSelectButton({ title: 'Elegir formato', section: 'Download', rows: selection.rows }), enabled: interactiveEnabled(conn) })
+ await safeReact('✔️')
+ return
+}
 const wantsMusic = ['play', 'yta', 'ytmp3', 'playaudio'].includes(command)
 const asVoiceNote = ['play', 'playaudio'].includes(command)
 let cachedAudio = wantsMusic ? await audioCache.get(result.videoId).catch(() => null) : null
@@ -665,7 +701,7 @@ if (cachedAudio) {
  }
  }}
 
-handler.command = handler.help = ['play', 'yta', 'ytmp3', 'play2', 'ytv', 'ytmp4', 'playaudio', 'mp4']
+handler.command = handler.help = ['play', 'yta', 'ytmp3', 'play2', 'ytv', 'ytmp4', 'playaudio', 'mp4', 'music']
 handler.tags = ['descargas']
 handler.group = true
 
