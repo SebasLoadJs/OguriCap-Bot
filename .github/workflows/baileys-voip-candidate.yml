@@ -57,3 +57,52 @@ jobs:
             ${{ runner.temp }}/candidate-production.json
             ${{ runner.temp }}/voip-candidate/
           retention-days: 14
+
+  hardened:
+    name: Hardened VoIP candidate (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Resolve security candidates in disposable checkout
+        id: install
+        run: |
+          npm pkg set 'dependencies.tar=8.1.8' 'overrides.tar=8.1.8' 'optionalDependencies.canvas=3.2.5'
+          npm install --save-exact baileys@7.2.1 baileys-voip@0.1.1 node-datachannel@0.33.6 --legacy-peer-deps --no-audit --no-fund
+      - name: Preserve candidate manifests
+        run: |
+          mkdir -p "$RUNNER_TEMP/hardened-candidate"
+          cp package.json package-lock.json "$RUNNER_TEMP/hardened-candidate/"
+      - name: Check native packages and locked versions
+        run: |
+          node scripts/dependency-audit.mjs check .
+          node --input-type=module -e "import * as tar from 'tar'; import {createCanvas} from 'canvas'; if (typeof tar.x !== 'function' || typeof tar.c !== 'function' || createCanvas(2,2).width !== 2) throw Error('Archive or canvas contract invalid')"
+          node scripts/check-baileys-candidate.mjs .
+          node scripts/check-whatsapp-capabilities.mjs
+          node scripts/check-music-voip-candidate.mjs
+          node scripts/check-music-voip-audio.mjs
+      - name: Run bot regression tests
+        run: npm test
+      - name: Enforce security threshold
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/hardened-production.json" || true
+          npm audit --json > "$RUNNER_TEMP/hardened-full.json" || true
+          node scripts/dependency-audit.mjs report "$RUNNER_TEMP/hardened-production.json" "$RUNNER_TEMP/hardened-full.json" "VoIP Node 22"
+      - name: Preserve hardened candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voip-hardened-candidate-evidence
+          path: |
+            ${{ runner.temp }}/hardened-production.json
+            ${{ runner.temp }}/hardened-full.json
+            ${{ runner.temp }}/hardened-candidate/
+          retention-days: 14
