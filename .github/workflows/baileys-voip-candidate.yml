@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/baileys-voip-candidate.yml'
       - 'scripts/check-music-voip-candidate.mjs'
+      - 'scripts/check-music-voip-audio.mjs'
+      - 'scripts/compare-music-candidate-audits.mjs'
 permissions:
   contents: read
 jobs:
@@ -21,15 +23,37 @@ jobs:
           node-version: '20'
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Audit existing locked production dependencies
+        run: |
+          npm audit --package-lock-only --omit=dev --json > "$RUNNER_TEMP/baseline-production.json" || true
       - name: Resolve exact candidate in disposable checkout
+        id: install
         run: npm install --save-exact baileys@7.2.1 baileys-voip@0.1.1 node-datachannel@0.33.6 --legacy-peer-deps --no-audit --no-fund
+      - name: Preserve candidate manifests
+        run: |
+          mkdir -p "$RUNNER_TEMP/voip-candidate"
+          cp package.json package-lock.json "$RUNNER_TEMP/voip-candidate/"
       - name: Inspect transport and native dependencies
         run: |
           node scripts/check-baileys-candidate.mjs .
           node scripts/check-whatsapp-capabilities.mjs
           node scripts/check-music-voip-candidate.mjs
+      - name: Exercise official audio player with synthetic WAV
+        run: node scripts/check-music-voip-audio.mjs
       - name: Run existing bot suite against candidate
         run: npm test
-      - name: Audit production dependencies
+      - name: Compare baseline and candidate security results
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/candidate-production.json" || true
+          node scripts/compare-music-candidate-audits.mjs "$RUNNER_TEMP/baseline-production.json" "$RUNNER_TEMP/candidate-production.json"
+      - name: Preserve audit evidence and candidate lockfile
         if: always()
-        run: npm audit --omit=dev --audit-level=high
+        uses: actions/upload-artifact@v4
+        with:
+          name: voip-candidate-evidence
+          path: |
+            ${{ runner.temp }}/baseline-production.json
+            ${{ runner.temp }}/candidate-production.json
+            ${{ runner.temp }}/voip-candidate/
+          retention-days: 14
