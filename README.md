@@ -7,6 +7,8 @@
 
 Moderación · descargas · juegos · sub-bots · panel web opcional
 
+<a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img alt="Última versión de OguriCap" src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&amp;label=versi%C3%B3n&amp;color=6a4b94"></a> <img alt="Estrellas de OguriCap" src="https://img.shields.io/github/stars/nyxora-labs/OguriCap-Bot?style=flat-square&amp;label=estrellas&amp;color=bd8c58"> <img alt="Node.js 20 o superior" src="https://img.shields.io/badge/Node.js-20%2B-366a53?style=flat-square&amp;logo=node.js&amp;logoColor=white">
+
 [⚡ Instalar](#-instalación-automática)　·　[🔗 Vincular](#-conectar-whatsapp)　·　[🧭 Administrar](#-administración)　·　[🧯 Resolver problemas](#-problemas-frecuentes)
 </div>
 
