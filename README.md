@@ -39,7 +39,7 @@ Los comandos disponibles dependen de los plugins cargados. Explorá [el plugin d
 > OguriCap usa WhatsApp Web como dispositivo vinculado y es independiente de WhatsApp y Meta. Nunca publiques `.env`, sesiones ni códigos de vinculación.
 
 <a id="instalar"></a>
-## 02 — Instalación
+## Instalación
 
 Requisitos mínimos: Android con Termux o Linux de 64 bits, 2 GB de RAM y conexión a Internet.
 
@@ -106,7 +106,7 @@ Los puertos se publican en `127.0.0.1`. Usa un proxy inverso con HTTPS para acce
 </details>
 
 <a id="vincular"></a>
-## 03 — Vincular WhatsApp
+## Vincular WhatsApp
 
 Ejecuta `./oguricap.sh start` y elige un método:
 
@@ -137,7 +137,7 @@ mkdir -p Sessions/Principal
 > Nunca compartas `Sessions/`, `.env`, respaldos ni códigos de vinculación.
 
 <a id="panel"></a>
-## 04 — Panel web
+## Panel web
 
 El configurador pregunta:
 
@@ -162,7 +162,7 @@ Cambia la elección cuando quieras:
 ./oguricap.sh configure
 ```
 
-## 05 — Administración
+## Administración
 
 Después de la primera instalación, todo se controla desde un único menú:
 
@@ -210,7 +210,7 @@ pm2 logs oguricap-bot
 
 Usa `pm2 restart oguricap-bot`, `pm2 stop oguricap-bot` o `pm2 status` para administrarlo.
 
-## 06 — Configuración
+## Configuración
 
 | Ruta | Uso | Privado |
 |---|---|:---:|
@@ -236,7 +236,7 @@ npm --prefix frontend-next install
 npm --prefix frontend-next run dev
 ```
 
-## 07 — Si algo falla
+## Si algo falla
 
 <details>
 <summary><strong>Node.js falta o es menor que 20</strong></summary>
@@ -305,7 +305,7 @@ Desactiva la optimización de batería para Termux.
 
 </details>
 
-## 08 — Seguridad
+## Seguridad
 
 - No publiques `.env`, `Sessions/` ni respaldos.
 - Usa HTTPS y no expongas PostgreSQL a Internet.
@@ -313,7 +313,7 @@ Desactiva la optimización de batería para Termux.
 - Ejecuta `npm audit` y actualiza regularmente.
 - Respalda los datos antes de actualizar.
 
-## 09 — Colaboradores
+## Colaboradores
 
 <div align="center">
   <a href="https://github.com/melodiabl"><img src="https://github.com/melodiabl.png" width="105" alt="melodiabl"></a>
@@ -355,7 +355,7 @@ Después sube la rama y abre un Pull Request explicando el cambio y sus pruebas.
 
 Crédito histórico del instalador original: **@gata_dios**.
 
-## 10 — Tecnologías
+## Tecnologías
 
 <div align="center">
   <img src="https://img.shields.io/badge/Baileys-Multi_Device-25d366?logo=whatsapp&logoColor=white" alt="Baileys">
@@ -366,7 +366,7 @@ Crédito histórico del instalador original: **@gata_dios**.
   <img src="https://img.shields.io/badge/Docker-Despliegue-2496ED?logo=docker&logoColor=white" alt="Docker">
 </div>
 
-## 11 — Comunidad y soporte
+## Comunidad y soporte
 
 | Canal | Enlace |
 |---|---|
@@ -377,7 +377,7 @@ Crédito histórico del instalador original: **@gata_dios**.
 | 📧 Correo | <melodiayaoivv@gmail.com> |
 | 🐛 Errores | [GitHub Issues](https://github.com/nyxora-labs/OguriCap-Bot/issues) |
 
-## 12 — Licencia
+## Licencia
 
 Consulta [LICENSE.txt](LICENSE.txt) antes de modificar o redistribuir el proyecto.
 
