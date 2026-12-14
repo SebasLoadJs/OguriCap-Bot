@@ -34,7 +34,7 @@ Este documento reúne la guía detallada de instalación, conexión, administrac
 | 💾 Datos | PostgreSQL, migraciones, respaldos y restauración |
 
 <div align="center">
-  <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
+  <img src="../frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
 </div>
 
 ## ⚡ Instalación automática
