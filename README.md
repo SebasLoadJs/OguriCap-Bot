@@ -1,48 +1,76 @@
 <div align="center">
-<a href="https://github.com/nyxora-labs"><img src="https://img.shields.io/badge/Part%20of-Nyxora%20Labs-33255d?style=flat-square&logo=github&logoColor=white" alt="Part of Nyxora Labs"></a>
+<a href="https://github.com/nyxora-labs"><img alt="Part of Nyxora Labs" src="https://img.shields.io/badge/Part%20of-Nyxora%20Labs-33255d?style=flat-square&logo=github&logoColor=white"></a>
 
 # 🍙 OguriCap Bot
 
-**Tu comunidad tiene su ritmo. OguriCap ayuda a cuidarlo.**
+**Un bot para que tu grupo tenga vida propia.**
 
-Un bot de WhatsApp con plugins para grupos, utilidades y administración.
+Plugins de comandos · moderación · descargas · juegos · panel opcional
 
-[Explorar funciones](#-dentro-de-oguricap)　·　[Instalar](#-ponlo-en-marcha)　·　[Guía completa](docs/GUIA_COMPLETA.md)
+[Instalar](#-instalación) · [Vincular WhatsApp](#-vincular-whatsapp) · [Administrar](#-administración) · [Ayuda](#-si-algo-falla)
 </div>
 
----
+> [!NOTE]
+> Proyecto independiente que utiliza una conexión de WhatsApp Web. No está afiliado con WhatsApp ni Meta.
 
-## ✦ Dentro de OguriCap
+## ✨ Qué puedes hacer
 
-| Para tu grupo | Para quien lo administra |
+| Área | Ejemplos |
 | :--- | :--- |
-| Bienvenidas, juegos, descargas y utilidades. | Moderación, configuración y panel web opcional. |
+| 🛡️ Grupos | Bienvenidas, moderación, permisos y anti-enlaces. |
+| 🎮 Comunidad | Juegos, economía, niveles y contenido anime. |
+| 🧰 Utilidades | Búsquedas, traducción, letras y descargas. |
+| ⚙️ Administración | Plugins, sub-bots, respaldos y panel web opcional. |
 
-Los comandos viven en **plugins**. Puedes elegir las funciones que necesita tu comunidad sin perder una estructura reconocible para quienes contribuyen al proyecto. La persistencia utiliza PostgreSQL y el repositorio incluye soporte para sub-bots.
+Los comandos se organizan en [`plugins/`](plugins/). Su disponibilidad depende de las funciones y proveedores configurados; el bot no necesita el panel web para funcionar.
 
-> **Estado del proyecto** · OguriCap sigue evolucionando. Si algo no funciona como esperas, [abre un issue](https://github.com/nyxora-labs/OguriCap-Bot/issues) con los pasos para reproducirlo.
+## 🚀 Instalación
 
-## 🚀 Ponlo en marcha
-
-Linux de 64 bits o Android con Termux · 2 GB de RAM · conexión a Internet. El instalador prepara Node.js 20+, PostgreSQL y las dependencias.
+**Necesitas:** Linux de 64 bits o Android con Termux, al menos 2 GB de RAM y conexión a Internet. El instalador prepara Node.js 20+, PostgreSQL y las dependencias necesarias.
 
 ```bash
 git clone https://github.com/nyxora-labs/OguriCap-Bot.git
 cd OguriCap-Bot
-chmod +x oguricap.sh
-./oguricap.sh
+bash oguricap.sh
 ```
 
-En el menú, elige **1** para preparar el entorno y **3** para iniciar el bot. La vinculación de WhatsApp se realiza mediante QR o código telefónico. El panel web se puede activar durante la configuración.
+1. Elige **[1] Preparar todo automáticamente**. El instalador crea la configuración y pregunta si quieres activar el panel.
+2. Cuando termine, vuelve al menú y elige **[3] Iniciar el bot y el panel**.
+3. Guarda la contraseña del panel si decidiste activarlo.
 
-<details>
-<summary><strong>¿Termux, Docker, panel o respaldos?</strong></summary>
+También puedes ejecutar `./oguricap.sh install` y `./oguricap.sh start` sin abrir el menú. Para Termux o Docker, sigue las [instrucciones específicas](docs/GUIA_COMPLETA.md#-instalación-automática).
 
-La [guía completa](docs/GUIA_COMPLETA.md) reúne los pasos detallados de instalación, configuración, administración y solución de problemas.
-</details>
+## 🔗 Vincular WhatsApp
 
-## ↗ Sigue explorando
+Al iniciar por primera vez, elige uno de estos métodos:
 
-[Guía completa](docs/GUIA_COMPLETA.md) · [Notas de versión](RELEASE_NOTES_v2.1.0.txt) · [Issues](https://github.com/nyxora-labs/OguriCap-Bot/issues) · [Licencia](LICENSE.txt)
+- **QR:** WhatsApp → **Dispositivos vinculados** → **Vincular un dispositivo**; escanea el código de la terminal.
+- **Código telefónico:** introduce el número con prefijo de país, sin `+`, espacios ni guiones. En WhatsApp elige **Vincular con número de teléfono** e introduce el código.
 
-<sub>Proyecto independiente, sin afiliación con WhatsApp ni Meta. No publiques sesiones, tokens ni datos personales.</sub>
+La sesión se guarda en `Sessions/Principal`. **No subas esa carpeta, `.env`, claves o contraseñas a GitHub.** [Guía de vinculación](docs/GUIA_COMPLETA.md#-conectar-whatsapp).
+
+## 🧭 Administración
+
+```bash
+./oguricap.sh doctor   # Diagnóstico del entorno
+./oguricap.sh backup   # Respaldo de configuración y sesiones
+./oguricap.sh update   # Actualización conservando datos
+./oguricap.sh help     # Todas las acciones
+```
+
+El panel web es opcional y permite gestionar usuarios, grupos, plugins y actividad. Para acceso remoto, consulta la [guía del panel](docs/GUIA_COMPLETA.md#-panel-web) antes de exponer puertos.
+
+## 🧯 Si algo falla
+
+| Síntoma | Primer paso |
+| :--- | :--- |
+| No se inicia | Ejecuta `./oguricap.sh doctor` y revisa las dependencias. |
+| No aparece el QR | Inicia en una terminal interactiva; evita `NO_PROMPT=1` en el primer enlace. |
+| El panel no abre | Comprueba que se habilitó durante la configuración y revisa sus registros. |
+| Falló una actualización | Restaura una copia con `./oguricap.sh restore ARCHIVO`. |
+
+Más respuestas en [problemas frecuentes](docs/GUIA_COMPLETA.md#️-problemas-frecuentes). Para reportar un error, abre un [issue](https://github.com/nyxora-labs/OguriCap-Bot/issues) con los pasos y los registros sin datos privados.
+
+## 🤝 Participar
+
+Explora [`plugins/`](plugins/), lee la [guía completa](docs/GUIA_COMPLETA.md) y comparte un cambio pequeño mediante pull request. [Notas de versión](RELEASE_NOTES_v2.1.0.txt) · [Licencia](LICENSE.txt).
