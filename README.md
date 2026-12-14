@@ -2,47 +2,63 @@
 
 <img src="frontend-next/public/oguricap-avatar.png" width="112" alt="Avatar de OguriCap Bot">
 
-# 🍙 OguriCap Bot
+<h1>🍙 OGURICAP BOT</h1>
 
-**Un bot de WhatsApp que podés instalar, vincular y adaptar con plugins.**
+<sub>✿ ᴄᴏᴍᴜɴɪᴅᴀᴅ　/　ᴄᴏᴍᴀɴᴅᴏꜱ　/　ᴄᴏɴᴛʀᴏʟ ✿</sub>
 
-<sub>✿ ᴄᴏᴍᴜɴɪᴅᴀᴅ · ᴄᴏᴍᴀɴᴅᴏꜱ · ᴄᴏɴᴛʀᴏʟ ✿</sub>
+<h3>Tu comunidad tiene su propio bot.</h3>
 
-<p><a href="https://github.com/nyxora-labs"><img src="https://img.shields.io/badge/part%20of-Nyxora%20Labs-5b4780?style=flat-square" alt="Part of Nyxora Labs"></a> <img src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&label=release&color=318472" alt="Última versión"> <img src="https://img.shields.io/badge/Node.js-20%2B-318472?style=flat-square" alt="Node.js 20 o superior"> <img src="https://img.shields.io/badge/license-MIT-9a729e?style=flat-square" alt="Licencia MIT"></p>
+<p>Un bot de WhatsApp con plugins para grupos, descargas, juegos y administración. Lo instalás, vinculás un dispositivo y elegís qué funciones usar.</p>
 
-[Instalar](#-instalación-automática) · [Vincular WhatsApp](#-conectar-whatsapp) · [Comandos](#-prueba-tus-primeros-comandos) · [Administrar](#-administración) · [Ayuda](#-problemas-frecuentes)
+<p><img alt="Node.js 20 o superior" src="https://img.shields.io/badge/Node.js-20%2B-2f8669?style=for-the-badge"> <a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=for-the-badge&label=release&color=d6a865"></a> <img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-8a6ba9?style=for-the-badge"></p>
+
+<a href="#instalar"><strong>INSTALAR ↗</strong></a>　·　<a href="#vincular"><strong>VINCULAR ↗</strong></a>　·　<a href="#comandos"><strong>VER COMANDOS ↗</strong></a>
+
+<sub><a href="https://github.com/nyxora-labs">Part of Nyxora Labs</a></sub>
 
 </div>
-
-> [!IMPORTANT]
-> OguriCap usa una sesión de WhatsApp Web como dispositivo vinculado. Es independiente de WhatsApp y Meta. Protege la cuenta y no publiques sesiones, claves ni respaldos.
-
-## ✨ Un bot para tu comunidad
-
-Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. Esta guía te lleva de la instalación al primer comando y luego a la administración diaria.
-
-<div align="center">
-  <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
-</div>
-
-<sub>Vista del acceso al panel web incluido en el repositorio. El panel se instala solo si lo activás.</sub>
-
-### Tu primera prueba
-
-| Paso | Hacés esto | Esperás ver |
-| :-- | :-- | :-- |
-| 01 · Preparar | Ejecutá `./oguricap.sh` y elegí **1**. | El instalador configura el bot y sus dependencias. |
-| 02 · Conectar | Volvé al menú y elegí **3**. Vinculá WhatsApp con QR o código. | La terminal confirma la sesión vinculada. |
-| 03 · Conversar | Escribí `‹prefijo›menu` en el chat. | Aparecen las categorías de plugins habilitados. |
-
-<details><summary><strong>¿Qué incluye este repositorio?</strong></summary>
-
-`plugins/` contiene los comandos; `settings.js` define comportamiento; `frontend-next/` contiene el panel opcional; `oguricap.sh` administra instalación, inicio, respaldo y diagnóstico.
-
-</details>
 
 ---
-## 🧩 Funciones
+
+> [!IMPORTANT]
+> OguriCap usa WhatsApp Web como dispositivo vinculado. Es un proyecto independiente de WhatsApp y Meta. Nunca publiques `.env`, sesiones ni códigos de vinculación.
+
+### ◌ VISTA RÁPIDA
+
+<table>
+<tr><td width="56%" valign="top">
+
+<strong>📱 En el chat</strong>
+
+<pre>👤  ‹prefijo›menu
+🍙  OguriCap · elige una categoría
+    ✿ herramientas  ✿ grupo  ✿ juegos</pre>
+
+<sub>Ejemplo de presentación. El prefijo y los comandos dependen de tu configuración y los plugins activos.</sub>
+
+</td><td width="44%" valign="top">
+
+<strong>⌁ La ruta</strong>
+
+<code>01</code> Instalar y configurar<br>
+<code>02</code> Vincular WhatsApp<br>
+<code>03</code> Abrir el menú en un chat<br>
+<code>04</code> Elegir plugins y administrar
+
+<a href="#instalar">Guía rápida ↓</a>
+
+</td></tr>
+</table>
+
+### ◌ ASÍ SE VE EL PANEL OPCIONAL
+
+<p align="center"><img src="frontend-next/public/oguricap-login.png" width="780" alt="Pantalla de acceso al panel de OguriCap Bot"></p>
+
+<sub>Captura del panel incluido en el repositorio. La instalación te permite habilitarlo o usar solo el bot.</sub>
+
+---
+
+## 00 — Qué podés hacer
 
 | Área | Incluye |
 |---|---|
@@ -58,7 +74,8 @@ Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuent
 
 
 
-## 💬 Prueba tus primeros comandos
+<a id="comandos"></a>
+## 01 — Prueba un comando
 
 El prefijo puede variar según tu configuración. Sustituye `‹prefijo›` por el que usa tu bot:
 
@@ -85,7 +102,8 @@ El ejemplo muestra el estilo del menú; los comandos visibles dependen de los pl
 
 ---
 
-## ⚡ Instalación automática
+<a id="instalar"></a>
+## 02 — Instalación
 
 Requisitos mínimos: Android con Termux o Linux de 64 bits, 2 GB de RAM y conexión a Internet.
 
@@ -151,7 +169,8 @@ Los puertos se publican en `127.0.0.1`. Usa un proxy inverso con HTTPS para acce
 
 </details>
 
-## 🔗 Conectar WhatsApp
+<a id="vincular"></a>
+## 03 — Vincular WhatsApp
 
 Ejecuta `./oguricap.sh start` y elige un método:
 
@@ -181,7 +200,7 @@ mkdir -p Sessions/Principal
 > [!WARNING]
 > Nunca compartas `Sessions/`, `.env`, respaldos ni códigos de vinculación.
 
-## 🌐 Panel web
+## 04 — Panel web
 
 El configurador pregunta:
 
@@ -206,7 +225,7 @@ Cambia la elección cuando quieras:
 ./oguricap.sh configure
 ```
 
-## 🧭 Administración
+## 05 — Administración
 
 Después de la primera instalación, todo se controla desde un único menú:
 
@@ -254,7 +273,7 @@ pm2 logs oguricap-bot
 
 Usa `pm2 restart oguricap-bot`, `pm2 stop oguricap-bot` o `pm2 status` para administrarlo.
 
-## ⚙️ Configuración
+## 06 — Configuración
 
 | Ruta | Uso | Privado |
 |---|---|:---:|
@@ -280,7 +299,7 @@ npm --prefix frontend-next install
 npm --prefix frontend-next run dev
 ```
 
-## 🧯 Problemas frecuentes
+## 07 — Si algo falla
 
 <details>
 <summary><strong>Node.js falta o es menor que 20</strong></summary>
@@ -349,7 +368,7 @@ Desactiva la optimización de batería para Termux.
 
 </details>
 
-## 🔐 Seguridad
+## 08 — Seguridad
 
 - No publiques `.env`, `Sessions/` ni respaldos.
 - Usa HTTPS y no expongas PostgreSQL a Internet.
@@ -357,7 +376,7 @@ Desactiva la optimización de batería para Termux.
 - Ejecuta `npm audit` y actualiza regularmente.
 - Respalda los datos antes de actualizar.
 
-## 🤝 Colaboradores
+## 09 — Colaboradores
 
 <div align="center">
   <a href="https://github.com/melodiabl"><img src="https://github.com/melodiabl.png" width="105" alt="melodiabl"></a>
@@ -399,7 +418,7 @@ Después sube la rama y abre un Pull Request explicando el cambio y sus pruebas.
 
 Crédito histórico del instalador original: **@gata_dios**.
 
-## 🧱 Tecnologías
+## 10 — Tecnologías
 
 <div align="center">
   <img src="https://img.shields.io/badge/Baileys-Multi_Device-25d366?logo=whatsapp&logoColor=white" alt="Baileys">
@@ -410,7 +429,7 @@ Crédito histórico del instalador original: **@gata_dios**.
   <img src="https://img.shields.io/badge/Docker-Despliegue-2496ED?logo=docker&logoColor=white" alt="Docker">
 </div>
 
-## 🌐 Comunidad y soporte
+## 11 — Comunidad y soporte
 
 | Canal | Enlace |
 |---|---|
@@ -421,7 +440,7 @@ Crédito histórico del instalador original: **@gata_dios**.
 | 📧 Correo | <melodiayaoivv@gmail.com> |
 | 🐛 Errores | [GitHub Issues](https://github.com/nyxora-labs/OguriCap-Bot/issues) |
 
-## 📄 Licencia
+## 12 — Licencia
 
 Consulta [LICENSE.txt](LICENSE.txt) antes de modificar o redistribuir el proyecto.
 
