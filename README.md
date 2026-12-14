@@ -7,9 +7,9 @@
   **Bot modular para WhatsApp con panel web, PostgreSQL, plugins y sub-bots.**
 
   <p>
-    <a href="https://github.com/nyxora-labs/OguriCap-Bot/commits/post-test"><img src="https://img.shields.io/github/last-commit/melodiabl/OguriCap-Bot?style=for-the-badge&color=25d366&logo=github" alt="Último commit"></a>
-    <a href="https://github.com/nyxora-labs/OguriCap-Bot/stargazers"><img src="https://img.shields.io/github/stars/melodiabl/OguriCap-Bot?style=for-the-badge&color=fbbf24&logo=apachespark" alt="Estrellas"></a>
-    <a href="https://github.com/nyxora-labs/OguriCap-Bot/network/members"><img src="https://img.shields.io/github/forks/melodiabl/OguriCap-Bot?style=for-the-badge&color=2dd4bf&logo=git" alt="Forks"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/commits/post-test"><img src="https://img.shields.io/github/last-commit/nyxora-labs/OguriCap-Bot?style=for-the-badge&color=25d366&logo=github" alt="Último commit"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/stargazers"><img src="https://img.shields.io/github/stars/nyxora-labs/OguriCap-Bot?style=for-the-badge&color=fbbf24&logo=apachespark" alt="Estrellas"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/network/members"><img src="https://img.shields.io/github/forks/nyxora-labs/OguriCap-Bot?style=for-the-badge&color=2dd4bf&logo=git" alt="Forks"></a>
   </p>
 
   <p>
