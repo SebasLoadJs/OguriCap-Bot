@@ -3,6 +3,8 @@
 
 # 🍙 OguriCap Bot
 
+✿ ᴛᴜ ʙᴏᴛ · ᴛᴜꜱ ᴄᴏᴍᴀɴᴅᴏꜱ · ᴛᴜ ᴄᴏᴍᴜɴɪᴅᴀᴅ ✿
+
 **Un bot de WhatsApp para comunidades, construido con plugins.**
 
 Moderación · descargas · juegos · sub-bots · panel web opcional
