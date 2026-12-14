@@ -21,6 +21,12 @@ Moderación · descargas · juegos · sub-bots · panel web opcional
 
 Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. La guía siguiente sirve tanto para probarlo como para mantenerlo funcionando.
 
+<div align="center">
+  <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
+</div>
+
+<sub>Vista real del acceso al panel web opcional.</sub>
+
 **Ir a:** [Funciones](#-funciones) · [Primeros comandos](#-prueba-tus-primeros-comandos) · [Instalación](#-instalación-automática) · [WhatsApp](#-conectar-whatsapp) · [Panel](#-panel-web) · [Administración](#-administración) · [Configuración](#️-configuración) · [Problemas](#-problemas-frecuentes) · [Colaboración](#-colaboradores)
 
 ---
@@ -38,9 +44,7 @@ Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuent
 | 🔐 Seguridad | JWT, cifrado, auditoría y control de dispositivos |
 | 💾 Datos | PostgreSQL, migraciones, respaldos y restauración |
 
-<div align="center">
-  <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
-</div>
+
 
 ## 💬 Prueba tus primeros comandos
 
