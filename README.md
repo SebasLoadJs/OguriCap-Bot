@@ -1,4 +1,5 @@
 <div align="center">
+  <a href="https://github.com/nyxora-labs"><img src="https://img.shields.io/badge/PART%20OF-NYXORA%20LABS-34285c?style=for-the-badge&logo=github&logoColor=c7b9ff" alt="Part of Nyxora Labs"></a><br><br>
   <img src="https://files.catbox.moe/ezrsc9.jpg" width="260" alt="OguriCap Bot">
 
   # 🌟 OguriCap Bot
@@ -6,9 +7,9 @@
   **Bot modular para WhatsApp con panel web, PostgreSQL, plugins y sub-bots.**
 
   <p>
-    <a href="https://github.com/melodiabl/OguriCap-Bot/commits/post-test"><img src="https://img.shields.io/github/last-commit/melodiabl/OguriCap-Bot?style=for-the-badge&color=25d366&logo=github" alt="Último commit"></a>
-    <a href="https://github.com/melodiabl/OguriCap-Bot/stargazers"><img src="https://img.shields.io/github/stars/melodiabl/OguriCap-Bot?style=for-the-badge&color=fbbf24&logo=apachespark" alt="Estrellas"></a>
-    <a href="https://github.com/melodiabl/OguriCap-Bot/network/members"><img src="https://img.shields.io/github/forks/melodiabl/OguriCap-Bot?style=for-the-badge&color=2dd4bf&logo=git" alt="Forks"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/commits/post-test"><img src="https://img.shields.io/github/last-commit/melodiabl/OguriCap-Bot?style=for-the-badge&color=25d366&logo=github" alt="Último commit"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/stargazers"><img src="https://img.shields.io/github/stars/melodiabl/OguriCap-Bot?style=for-the-badge&color=fbbf24&logo=apachespark" alt="Estrellas"></a>
+    <a href="https://github.com/nyxora-labs/OguriCap-Bot/network/members"><img src="https://img.shields.io/github/forks/melodiabl/OguriCap-Bot?style=for-the-badge&color=2dd4bf&logo=git" alt="Forks"></a>
   </p>
 
   <p>
@@ -60,7 +61,7 @@ Requisitos mínimos: Android con Termux o Linux de 64 bits, 2 GB de RAM y conexi
 > **¿Es tu primera vez?** Copia los comandos del bloque siguiente uno por uno. Después solo tendrás que elegir números en un menú. No necesitas crear `.env`, contraseñas, claves ni bases de datos manualmente.
 
 ```bash
-git clone https://github.com/melodiabl/OguriCap-Bot.git
+git clone https://github.com/nyxora-labs/OguriCap-Bot.git
 cd OguriCap-Bot
 chmod +x oguricap.sh
 ./oguricap.sh
@@ -89,7 +90,7 @@ Instala Termux desde [F-Droid](https://f-droid.org/packages/com.termux/) o [GitH
 termux-setup-storage
 pkg update -y
 pkg install -y git
-git clone https://github.com/melodiabl/OguriCap-Bot.git
+git clone https://github.com/nyxora-labs/OguriCap-Bot.git
 cd OguriCap-Bot
 bash oguricap.sh
 ```
@@ -334,7 +335,7 @@ Desactiva la optimización de batería para Termux.
 
   <br><br>
 
-  <a href="https://github.com/melodiabl/OguriCap-Bot/graphs/contributors"><img src="https://contrib.rocks/image?repo=melodiabl/OguriCap-Bot" alt="Contribuidores"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/graphs/contributors"><img src="https://contrib.rocks/image?repo=nyxora-labs/OguriCap-Bot" alt="Contribuidores"></a>
   <br>
   <sub>Contribuidores reconocidos automáticamente desde GitHub.</sub>
 </div>
@@ -359,9 +360,9 @@ git commit -m "feat: describir la mejora"
 Después sube la rama y abre un Pull Request explicando el cambio y sus pruebas.
 
 <div align="center">
-  <a href="https://github.com/melodiabl/OguriCap-Bot/fork"><img src="https://img.shields.io/badge/Crear_fork-181717?style=for-the-badge&logo=github" alt="Crear fork"></a>
-  <a href="https://github.com/melodiabl/OguriCap-Bot/issues/new"><img src="https://img.shields.io/badge/Reportar_error-ff4d8d?style=for-the-badge&logo=github" alt="Reportar error"></a>
-  <a href="https://github.com/melodiabl/OguriCap-Bot/pulls"><img src="https://img.shields.io/badge/Ver_aportes-25d366?style=for-the-badge&logo=git" alt="Ver aportes"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/fork"><img src="https://img.shields.io/badge/Crear_fork-181717?style=for-the-badge&logo=github" alt="Crear fork"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/issues/new"><img src="https://img.shields.io/badge/Reportar_error-ff4d8d?style=for-the-badge&logo=github" alt="Reportar error"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/pulls"><img src="https://img.shields.io/badge/Ver_aportes-25d366?style=for-the-badge&logo=git" alt="Ver aportes"></a>
 </div>
 
 Crédito histórico del instalador original: **@gata_dios**.
@@ -386,7 +387,7 @@ Crédito histórico del instalador original: **@gata_dios**.
 | 🌍 Comunidad | [WhatsApp](https://chat.whatsapp.com/EYi0JuSqDj3LYJ83ohRdMm) |
 | 📱 Soporte | [Contactar](https://wa.me/595974154768) |
 | 📧 Correo | <melodiayaoivv@gmail.com> |
-| 🐛 Errores | [GitHub Issues](https://github.com/melodiabl/OguriCap-Bot/issues) |
+| 🐛 Errores | [GitHub Issues](https://github.com/nyxora-labs/OguriCap-Bot/issues) |
 
 ## 📄 Licencia
 
