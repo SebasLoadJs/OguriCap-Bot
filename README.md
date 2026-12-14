@@ -1,7 +1,7 @@
+<p align="center"><img src="assets/readme-cover.webp" width="100%" alt="OguriCap Bot: bot de WhatsApp, plugins y grupos"></p>
+
 <div align="center">
-<img src="frontend-next/public/oguricap-avatar.png" width="112" alt="Avatar de OguriCap Bot">
-<h1>🍙 OguriCap Bot</h1>
-<p><strong>Un bot de WhatsApp que podés hacer tuyo.</strong></p>
+
 <p>Vinculá un dispositivo, activá plugins y administrá grupos, herramientas y juegos desde el chat.</p>
 <p><img src="https://img.shields.io/badge/Node.js-20%2B-2f8669?style=flat-square" alt="Node.js 20+"> <a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&label=release&color=d6a865" alt="Releases"></a> <img src="https://img.shields.io/badge/license-MIT-8a6ba9?style=flat-square" alt="MIT"></p>
 <p><a href="#instalar">Instalar</a> · <a href="#vincular">Vincular WhatsApp</a> · <a href="#comandos">Ver comandos</a> · <a href="#panel">Panel web</a></p>
@@ -9,9 +9,6 @@
 </div>
 
 ---
-
-<p align="center"><img src="assets/readme-chat.svg" width="100%" alt="Ejemplo ilustrativo de OguriCap respondiendo a un comando de menú"></p>
-<p align="center"><sub>Vista ilustrativa: el prefijo, las categorías y el aspecto exacto dependen de la configuración y los plugins.</sub></p>
 
 ## Elegí cómo usarlo
 
