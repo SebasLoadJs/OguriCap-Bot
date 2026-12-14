@@ -50,11 +50,11 @@
 </td></tr>
 </table>
 
-### ◌ ASÍ SE VE EL PANEL OPCIONAL
+### ◌ IDENTIDAD DE OGURICAP
 
-<p align="center"><img src="frontend-next/public/oguricap-login.png" width="780" alt="Pantalla de acceso al panel de OguriCap Bot"></p>
+<p align="center"><img src="frontend-next/public/oguricap-login.png" width="780" alt="Ilustración de OguriCap usada en el acceso al panel"></p>
 
-<sub>Captura del panel incluido en el repositorio. La instalación te permite habilitarlo o usar solo el bot.</sub>
+<sub>Ilustración usada en el acceso al panel. Más abajo encontrás cómo activarlo o usar únicamente el bot.</sub>
 
 ---
 
