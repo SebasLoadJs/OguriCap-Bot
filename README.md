@@ -1,36 +1,48 @@
+<p align="center"><img src="assets/readme-hero.svg" width="100%" alt="OguriCap Bot: comandos, plugins y comunidad en WhatsApp"></p>
+
 <div align="center">
-<a href="https://github.com/nyxora-labs"><img alt="Part of Nyxora Labs" src="https://img.shields.io/badge/Part%20of-Nyxora%20Labs-33255d?style=for-the-badge&logo=github&logoColor=white"></a>
 
 # 🍙 OguriCap Bot
 
-✿ ᴛᴜ ʙᴏᴛ · ᴛᴜꜱ ᴄᴏᴍᴀɴᴅᴏꜱ · ᴛᴜ ᴄᴏᴍᴜɴɪᴅᴀᴅ ✿
+**Un bot de WhatsApp que podés instalar, vincular y adaptar con plugins.**
 
-**Un bot de WhatsApp para comunidades, construido con plugins.**
+<sub>✿ ᴄᴏᴍᴜɴɪᴅᴀᴅ · ᴄᴏᴍᴀɴᴅᴏꜱ · ᴄᴏɴᴛʀᴏʟ ✿</sub>
 
-Moderación · descargas · juegos · sub-bots · panel web opcional
+<p><a href="https://github.com/nyxora-labs"><img src="https://img.shields.io/badge/part%20of-Nyxora%20Labs-5b4780?style=flat-square" alt="Part of Nyxora Labs"></a> <img src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&label=release&color=318472" alt="Última versión"> <img src="https://img.shields.io/badge/Node.js-20%2B-318472?style=flat-square" alt="Node.js 20 o superior"> <img src="https://img.shields.io/badge/license-MIT-9a729e?style=flat-square" alt="Licencia MIT"></p>
 
-<a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img alt="Última versión de OguriCap" src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&amp;label=versi%C3%B3n&amp;color=6a4b94"></a> <img alt="Estrellas de OguriCap" src="https://img.shields.io/github/stars/nyxora-labs/OguriCap-Bot?style=flat-square&amp;label=estrellas&amp;color=bd8c58"> <img alt="Node.js 20 o superior" src="https://img.shields.io/badge/Node.js-20%2B-366a53?style=flat-square&amp;logo=node.js&amp;logoColor=white">
+[Instalar](#-instalación-automática) · [Vincular WhatsApp](#-conectar-whatsapp) · [Comandos](#-prueba-tus-primeros-comandos) · [Administrar](#-administración) · [Ayuda](#-problemas-frecuentes)
 
-[⚡ Instalar](#-instalación-automática)　·　[🔗 Vincular](#-conectar-whatsapp)　·　[🧭 Administrar](#-administración)　·　[🧯 Resolver problemas](#-problemas-frecuentes)
 </div>
 
 > [!IMPORTANT]
 > OguriCap usa una sesión de WhatsApp Web como dispositivo vinculado. Es independiente de WhatsApp y Meta. Protege la cuenta y no publiques sesiones, claves ni respaldos.
 
-## Tu bot, tu espacio
+## ✨ Un bot para tu comunidad
 
-Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. La guía siguiente sirve tanto para probarlo como para mantenerlo funcionando.
+Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. Esta guía te lleva de la instalación al primer comando y luego a la administración diaria.
 
 <div align="center">
   <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
 </div>
 
-<sub>Vista real del acceso al panel web opcional.</sub>
+<sub>Vista del acceso al panel web incluido en el repositorio. El panel se instala solo si lo activás.</sub>
 
-**Ir a:** [Funciones](#-funciones) · [Primeros comandos](#-prueba-tus-primeros-comandos) · [Instalación](#-instalación-automática) · [WhatsApp](#-conectar-whatsapp) · [Panel](#-panel-web) · [Administración](#-administración) · [Configuración](#️-configuración) · [Problemas](#-problemas-frecuentes) · [Colaboración](#-colaboradores)
+### Tu primera prueba
+
+| Paso | Hacés esto | Esperás ver |
+| :-- | :-- | :-- |
+| 01 · Preparar | Ejecutá `./oguricap.sh` y elegí **1**. | El instalador configura el bot y sus dependencias. |
+| 02 · Conectar | Volvé al menú y elegí **3**. Vinculá WhatsApp con QR o código. | La terminal confirma la sesión vinculada. |
+| 03 · Conversar | Escribí `‹prefijo›menu` en el chat. | Aparecen las categorías de plugins habilitados. |
+
+<details><summary><strong>¿Qué incluye este repositorio?</strong></summary>
+
+`plugins/` contiene los comandos; `settings.js` define comportamiento; `frontend-next/` contiene el panel opcional; `oguricap.sh` administra instalación, inicio, respaldo y diagnóstico.
+
+</details>
 
 ---
-## ✨ Funciones
+## 🧩 Funciones
 
 | Área | Incluye |
 |---|---|
