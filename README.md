@@ -19,7 +19,7 @@ Moderación · descargas · juegos · sub-bots · panel web opcional
 
 Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. La guía siguiente sirve tanto para probarlo como para mantenerlo funcionando.
 
-**Ir a:** [Funciones](#-funciones) · [Instalación](#-instalación-automática) · [WhatsApp](#-conectar-whatsapp) · [Panel](#-panel-web) · [Administración](#-administración) · [Configuración](#️-configuración) · [Problemas](#-problemas-frecuentes) · [Colaboración](#-colaboradores)
+**Ir a:** [Funciones](#-funciones) · [Primeros comandos](#-prueba-tus-primeros-comandos) · [Instalación](#-instalación-automática) · [WhatsApp](#-conectar-whatsapp) · [Panel](#-panel-web) · [Administración](#-administración) · [Configuración](#️-configuración) · [Problemas](#-problemas-frecuentes) · [Colaboración](#-colaboradores)
 
 ---
 ## ✨ Funciones
@@ -39,6 +39,33 @@ Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuent
 <div align="center">
   <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
 </div>
+
+## 💬 Prueba tus primeros comandos
+
+El prefijo puede variar según tu configuración. Sustituye `‹prefijo›` por el que usa tu bot:
+
+| En el chat | Qué ocurre |
+| :--- | :--- |
+| `‹prefijo›menu` | Abre el índice de funciones. También acepta `help` y `ayuda`. |
+| `‹prefijo›menu economia` | Abre directamente esa categoría. |
+| `‹prefijo›ping` | Muestra la respuesta y el tiempo de conexión. |
+| Responde a una imagen con `‹prefijo›sticker` | Convierte la imagen en sticker. Admite videos cortos. |
+| `‹prefijo›link` en un grupo | Comparte el enlace de invitación; el bot debe ser administrador. |
+| `‹prefijo›daily` en un grupo | Reclama la recompensa diaria si la economía está habilitada. |
+
+**Así se presenta el menú del propio bot:**
+
+```text
+╭══〔 ✦ OGURICAP · ECONOMÍA 〕══⊷
+│ ✿ Comandos de la categoría
+╰═════════════════════════════⊷
+
+> Regresa con ‹prefijo›menu
+```
+
+El ejemplo muestra el estilo del menú; los comandos visibles dependen de los plugins cargados. Puedes explorar el [plugin del menú](plugins/main-menu.js) y los [comandos disponibles](plugins/).
+
+---
 
 ## ⚡ Instalación automática
 
