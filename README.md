@@ -1,76 +1,386 @@
 <div align="center">
-<a href="https://github.com/nyxora-labs"><img alt="Part of Nyxora Labs" src="https://img.shields.io/badge/Part%20of-Nyxora%20Labs-33255d?style=flat-square&logo=github&logoColor=white"></a>
+<a href="https://github.com/nyxora-labs"><img alt="Part of Nyxora Labs" src="https://img.shields.io/badge/Part%20of-Nyxora%20Labs-33255d?style=for-the-badge&logo=github&logoColor=white"></a>
 
 # 🍙 OguriCap Bot
 
-**Un bot para que tu grupo tenga vida propia.**
+**Un bot de WhatsApp para comunidades, construido con plugins.**
 
-Plugins de comandos · moderación · descargas · juegos · panel opcional
+Moderación · descargas · juegos · sub-bots · panel web opcional
 
-[Instalar](#-instalación) · [Vincular WhatsApp](#-vincular-whatsapp) · [Administrar](#-administración) · [Ayuda](#-si-algo-falla)
+[⚡ Instalar](#-instalación-automática)　·　[🔗 Vincular](#-conectar-whatsapp)　·　[🧭 Administrar](#-administración)　·　[🧯 Resolver problemas](#-problemas-frecuentes)
 </div>
 
-> [!NOTE]
-> Proyecto independiente que utiliza una conexión de WhatsApp Web. No está afiliado con WhatsApp ni Meta.
+> [!IMPORTANT]
+> OguriCap usa una sesión de WhatsApp Web como dispositivo vinculado. Es independiente de WhatsApp y Meta. Protege la cuenta y no publiques sesiones, claves ni respaldos.
 
-## ✨ Qué puedes hacer
+## Tu bot, tu espacio
 
-| Área | Ejemplos |
-| :--- | :--- |
-| 🛡️ Grupos | Bienvenidas, moderación, permisos y anti-enlaces. |
-| 🎮 Comunidad | Juegos, economía, niveles y contenido anime. |
-| 🧰 Utilidades | Búsquedas, traducción, letras y descargas. |
-| ⚙️ Administración | Plugins, sub-bots, respaldos y panel web opcional. |
+Para un grupo pequeño o una comunidad activa: instala el bot, vincula una cuenta, elige los plugins y administra la actividad desde la terminal o el panel. La guía siguiente sirve tanto para probarlo como para mantenerlo funcionando.
 
-Los comandos se organizan en [`plugins/`](plugins/). Su disponibilidad depende de las funciones y proveedores configurados; el bot no necesita el panel web para funcionar.
+**Ir a:** [Funciones](#-funciones) · [Instalación](#-instalación-automática) · [WhatsApp](#-conectar-whatsapp) · [Panel](#-panel-web) · [Administración](#-administración) · [Configuración](#️-configuración) · [Problemas](#-problemas-frecuentes) · [Colaboración](#-colaboradores)
 
-## 🚀 Instalación
+---
+## ✨ Funciones
 
-**Necesitas:** Linux de 64 bits o Android con Termux, al menos 2 GB de RAM y conexión a Internet. El instalador prepara Node.js 20+, PostgreSQL y las dependencias necesarias.
+| Área | Incluye |
+|---|---|
+| 🛡️ Grupos | Moderación, bienvenidas, permisos y anti-enlaces |
+| 🧰 Herramientas | Búsquedas, traducción, letras y utilidades |
+| 📥 Descargas | Instagram, Facebook, Pinterest, Spotify y más |
+| 🎮 Diversión | Juegos, economía, niveles y contenido anime |
+| 🤖 IA | Chat y proveedores configurables mediante APIs |
+| 👥 Sub-bots | Creación y administración de instancias JadiBot |
+| 📊 Panel | Usuarios, plugins, grupos, alertas y actividad en tiempo real |
+| 🔐 Seguridad | JWT, cifrado, auditoría y control de dispositivos |
+| 💾 Datos | PostgreSQL, migraciones, respaldos y restauración |
+
+<div align="center">
+  <img src="frontend-next/public/oguricap-login.png" width="780" alt="Panel web de OguriCap Bot">
+</div>
+
+## ⚡ Instalación automática
+
+Requisitos mínimos: Android con Termux o Linux de 64 bits, 2 GB de RAM y conexión a Internet.
+
+> [!TIP]
+> **¿Es tu primera vez?** Copia los comandos del bloque siguiente uno por uno. Después solo tendrás que elegir números en un menú. No necesitas crear `.env`, contraseñas, claves ni bases de datos manualmente.
 
 ```bash
+git clone https://github.com/nyxora-labs/OguriCap-Bot.git
+cd OguriCap-Bot
+chmod +x oguricap.sh
+./oguricap.sh
+```
+
+Cuando aparezca el menú, elige **1 — Preparar todo automáticamente**. Al finalizar, vuelve al menú y elige **3 — Iniciar el bot y el panel**.
+
+El instalador detecta Termux, Debian/Ubuntu, Fedora, Arch o Alpine y prepara:
+
+- Node.js 20+, npm, Git, FFmpeg e ImageMagick;
+- PostgreSQL, usuario, base de datos y tablas;
+- owner, administrador y claves seguras;
+- dependencias del bot;
+- panel web, únicamente si decides habilitarlo;
+- verificación final de la instalación.
+
+> [!NOTE]
+> Guarda la contraseña del panel mostrada durante la instalación. El resto de secretos queda en `.env`, que Git ignora.
+
+<details>
+<summary><strong>📱 Pasos específicos para Termux</strong></summary>
+
+Instala Termux desde [F-Droid](https://f-droid.org/packages/com.termux/) o [GitHub Releases](https://github.com/termux/termux-app/releases), no desde Play Store.
+
+```bash
+termux-setup-storage
+pkg update -y
+pkg install -y git
 git clone https://github.com/nyxora-labs/OguriCap-Bot.git
 cd OguriCap-Bot
 bash oguricap.sh
 ```
 
-1. Elige **[1] Preparar todo automáticamente**. El instalador crea la configuración y pregunta si quieres activar el panel.
-2. Cuando termine, vuelve al menú y elige **[3] Iniciar el bot y el panel**.
-3. Guarda la contraseña del panel si decidiste activarlo.
+Elige `1` para prepararlo y luego `3` para iniciarlo. El instalador actualiza Termux y activa `termux-wake-lock` al iniciar. Desactiva también la optimización de batería para Termux.
 
-También puedes ejecutar `./oguricap.sh install` y `./oguricap.sh start` sin abrir el menú. Para Termux o Docker, sigue las [instrucciones específicas](docs/GUIA_COMPLETA.md#-instalación-automática).
+</details>
 
-## 🔗 Vincular WhatsApp
+<details>
+<summary><strong>🐧 Instalación con Docker</strong></summary>
 
-Al iniciar por primera vez, elige uno de estos métodos:
+```bash
+cp .env.example .env
+nano .env
+docker compose up -d --build
+docker compose ps
+```
 
-- **QR:** WhatsApp → **Dispositivos vinculados** → **Vincular un dispositivo**; escanea el código de la terminal.
-- **Código telefónico:** introduce el número con prefijo de país, sin `+`, espacios ni guiones. En WhatsApp elige **Vincular con número de teléfono** e introduce el código.
+Registros:
 
-La sesión se guarda en `Sessions/Principal`. **No subas esa carpeta, `.env`, claves o contraseñas a GitHub.** [Guía de vinculación](docs/GUIA_COMPLETA.md#-conectar-whatsapp).
+```bash
+docker compose logs -f whatsapp-bot admin-panel
+```
+
+Los puertos se publican en `127.0.0.1`. Usa un proxy inverso con HTTPS para acceso externo.
+
+</details>
+
+## 🔗 Conectar WhatsApp
+
+Ejecuta `./oguricap.sh start` y elige un método:
+
+### QR
+
+En WhatsApp abre **Dispositivos vinculados → Vincular un dispositivo** y escanea el código de la terminal.
+
+### Código telefónico
+
+Introduce el número con código de país, sin `+`, espacios ni guiones. Después abre **Dispositivos vinculados → Vincular con número de teléfono** e introduce el código generado.
+
+```text
+Ejemplo: 595981234567
+```
+
+La sesión se guarda en `Sessions/Principal`.
+
+Para vincular otra cuenta sin perder la anterior:
+
+```bash
+./oguricap.sh backup
+mv Sessions/Principal "Sessions/Principal.anterior.$(date +%Y%m%d_%H%M%S)"
+mkdir -p Sessions/Principal
+./oguricap.sh start
+```
+
+> [!WARNING]
+> Nunca compartas `Sessions/`, `.env`, respaldos ni códigos de vinculación.
+
+## 🌐 Panel web
+
+El configurador pregunta:
+
+```text
+¿Habilitar el panel web? [S/n]:
+```
+
+| Respuesta | Resultado |
+|---|---|
+| `S` o Enter | Instala, compila e inicia panel y bot |
+| `n` | Instala e inicia únicamente el bot |
+
+| Servicio | Dirección local |
+|---|---|
+| Panel | `http://127.0.0.1:3000` |
+| API | `http://127.0.0.1:3001` |
+| Salud | `http://127.0.0.1:3001/api/health` |
+
+Cambia la elección cuando quieras:
+
+```bash
+./oguricap.sh configure
+```
 
 ## 🧭 Administración
 
+Después de la primera instalación, todo se controla desde un único menú:
+
 ```bash
-./oguricap.sh doctor   # Diagnóstico del entorno
-./oguricap.sh backup   # Respaldo de configuración y sesiones
-./oguricap.sh update   # Actualización conservando datos
-./oguricap.sh help     # Todas las acciones
+npm run manager
 ```
 
-El panel web es opcional y permite gestionar usuarios, grupos, plugins y actividad. Para acceso remoto, consulta la [guía del panel](docs/GUIA_COMPLETA.md#-panel-web) antes de exponer puertos.
+Los comandos directos quedan disponibles únicamente como alternativa avanzada:
 
-## 🧯 Si algo falla
+| Acción | Comando |
+|---|---|
+| ⚙️ Instalar o reparar | `./oguricap.sh install` |
+| 📝 Configurar | `./oguricap.sh configure` |
+| ▶️ Iniciar | `./oguricap.sh start` |
+| 🔄 Actualizar | `./oguricap.sh update` |
+| 💾 Respaldar | `./oguricap.sh backup` |
+| 📦 Restaurar | `./oguricap.sh restore backups/archivo.tar.gz` |
+| 🩺 Diagnosticar | `./oguricap.sh doctor` |
 
-| Síntoma | Primer paso |
-| :--- | :--- |
-| No se inicia | Ejecuta `./oguricap.sh doctor` y revisa las dependencias. |
-| No aparece el QR | Inicia en una terminal interactiva; evita `NO_PROMPT=1` en el primer enlace. |
-| El panel no abre | Comprueba que se habilitó durante la configuración y revisa sus registros. |
-| Falló una actualización | Restaura una copia con `./oguricap.sh restore ARCHIVO`. |
+### Actualización segura
 
-Más respuestas en [problemas frecuentes](docs/GUIA_COMPLETA.md#-problemas-frecuentes). Para reportar un error, abre un [issue](https://github.com/nyxora-labs/OguriCap-Bot/issues) con los pasos y los registros sin datos privados.
+```bash
+./oguricap.sh update
+```
 
-## 🤝 Participar
+Antes de actualizar crea un respaldo, exige un árbol Git limpio y acepta únicamente `fast-forward`. Nunca borra la carpeta del bot, `.env` ni las sesiones.
 
-Explora [`plugins/`](plugins/), lee la [guía completa](docs/GUIA_COMPLETA.md) y comparte un cambio pequeño mediante pull request. [Notas de versión](RELEASE_NOTES_v2.1.0.txt) · [Licencia](LICENSE.txt).
+### Respaldos
+
+```bash
+./oguricap.sh backup
+./oguricap.sh restore backups/oguricap-data_FECHA.tar.gz
+```
+
+La restauración valida el archivo, crea otro respaldo preventivo y exige confirmación antes de sobrescribir datos.
+
+### Ejecución 24/7 con PM2
+
+```bash
+npm install -g pm2
+pm2 start index.js --name oguricap-bot
+pm2 save
+pm2 logs oguricap-bot
+```
+
+Usa `pm2 restart oguricap-bot`, `pm2 stop oguricap-bot` o `pm2 status` para administrarlo.
+
+## ⚙️ Configuración
+
+| Ruta | Uso | Privado |
+|---|---|:---:|
+| `.env` | Contraseñas, claves, puertos y servicios | ✅ |
+| `settings.js` | Nombre, enlaces y comportamiento | ❌ |
+| `plugins/` | Comandos y funciones | ❌ |
+| `Sessions/` | Credenciales de WhatsApp | ✅ |
+| `backups/` | Copias de seguridad | ✅ |
+| `frontend-next/` | Panel administrativo | ❌ |
+
+Validación:
+
+```bash
+./oguricap.sh doctor
+npm run verify:config
+npm test
+```
+
+Desarrollo del panel:
+
+```bash
+npm --prefix frontend-next install
+npm --prefix frontend-next run dev
+```
+
+## 🧯 Problemas frecuentes
+
+<details>
+<summary><strong>Node.js falta o es menor que 20</strong></summary>
+
+```bash
+./oguricap.sh install
+node --version
+```
+
+El instalador usa NodeSource cuando los repositorios de Debian, Ubuntu o Fedora ofrecen una versión antigua.
+
+</details>
+
+<details>
+<summary><strong>Error ERESOLVE de Baileys/Jimp</strong></summary>
+
+```bash
+npm install --legacy-peer-deps
+```
+
+El proyecto ya incluye `.npmrc` con esta compatibilidad.
+
+</details>
+
+<details>
+<summary><strong>PostgreSQL no conecta</strong></summary>
+
+```bash
+./oguricap.sh configure
+npm run verify:config
+```
+
+- Linux: `sudo systemctl restart postgresql`
+- Termux: `pg_ctl -D "$PREFIX/var/lib/postgresql" status`
+
+</details>
+
+<details>
+<summary><strong>No aparece el QR</strong></summary>
+
+Ejecuta el bot en una terminal interactiva, comprueba si existe `Sessions/Principal/creds.json` y no uses `NO_PROMPT=1` durante la primera vinculación.
+
+</details>
+
+<details>
+<summary><strong>El panel no abre</strong></summary>
+
+```bash
+./oguricap.sh doctor
+curl http://127.0.0.1:3001/api/health
+```
+
+Revisa `OGURI_WEB_ENABLED`, los puertos y el proxy inverso. Si no está compilado, ejecuta `./oguricap.sh install`.
+
+</details>
+
+<details>
+<summary><strong>Termux cierra el bot</strong></summary>
+
+```bash
+termux-wake-lock
+pm2 restart oguricap-bot
+```
+
+Desactiva la optimización de batería para Termux.
+
+</details>
+
+## 🔐 Seguridad
+
+- No publiques `.env`, `Sessions/` ni respaldos.
+- Usa HTTPS y no expongas PostgreSQL a Internet.
+- Cambia cualquier clave visible en registros o capturas.
+- Ejecuta `npm audit` y actualiza regularmente.
+- Respalda los datos antes de actualizar.
+
+## 🤝 Colaboradores
+
+<div align="center">
+  <a href="https://github.com/melodiabl"><img src="https://github.com/melodiabl.png" width="105" alt="melodiabl"></a>
+  <br>
+  <strong><a href="https://github.com/melodiabl">@melodiabl</a></strong><br>
+  <sub>Desarrollo principal, arquitectura, bot, backend, panel y mantenimiento.</sub>
+
+  <br><br>
+
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/graphs/contributors"><img src="https://contrib.rocks/image?repo=nyxora-labs/OguriCap-Bot" alt="Contribuidores"></a>
+  <br>
+  <sub>Contribuidores reconocidos automáticamente desde GitHub.</sub>
+</div>
+
+### 💚 ¿Cómo colaborar?
+
+| Área | Puedes ayudar con |
+|---|---|
+| 🐛 Errores | Reportes claros y pasos para reproducirlos |
+| 🧩 Código | Plugins, proveedores, backend o panel |
+| 📝 Guías | Documentación, capturas, videos y traducciones |
+| 🧪 Calidad | Pruebas en Termux/Linux y casos automatizados |
+| 🔐 Seguridad | Reportes responsables y mejoras de protección |
+
+```bash
+git switch -c feat/mi-mejora
+npm test
+git add -A
+git commit -m "feat: describir la mejora"
+```
+
+Después sube la rama y abre un Pull Request explicando el cambio y sus pruebas.
+
+<div align="center">
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/fork"><img src="https://img.shields.io/badge/Crear_fork-181717?style=for-the-badge&logo=github" alt="Crear fork"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/issues/new"><img src="https://img.shields.io/badge/Reportar_error-ff4d8d?style=for-the-badge&logo=github" alt="Reportar error"></a>
+  <a href="https://github.com/nyxora-labs/OguriCap-Bot/pulls"><img src="https://img.shields.io/badge/Ver_aportes-25d366?style=for-the-badge&logo=git" alt="Ver aportes"></a>
+</div>
+
+Crédito histórico del instalador original: **@gata_dios**.
+
+## 🧱 Tecnologías
+
+<div align="center">
+  <img src="https://img.shields.io/badge/Baileys-Multi_Device-25d366?logo=whatsapp&logoColor=white" alt="Baileys">
+  <img src="https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Next.js-Panel-000000?logo=next.js" alt="Next.js">
+  <img src="https://img.shields.io/badge/PostgreSQL-Datos-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Socket.IO-Tiempo_real-010101?logo=socket.io" alt="Socket.IO">
+  <img src="https://img.shields.io/badge/Docker-Despliegue-2496ED?logo=docker&logoColor=white" alt="Docker">
+</div>
+
+## 🌐 Comunidad y soporte
+
+| Canal | Enlace |
+|---|---|
+| 📢 Canal oficial | [WhatsApp](https://whatsapp.com/channel/0029VbBZ4YX4inoqvA74nA20) |
+| 💬 Grupo oficial | [WhatsApp](https://chat.whatsapp.com/FN0YVTZwLWM3lOqKPjTutR?mode=gi_t) |
+| 🌍 Comunidad | [WhatsApp](https://chat.whatsapp.com/EYi0JuSqDj3LYJ83ohRdMm) |
+| 📱 Soporte | [Contactar](https://wa.me/595974154768) |
+| 📧 Correo | <melodiayaoivv@gmail.com> |
+| 🐛 Errores | [GitHub Issues](https://github.com/nyxora-labs/OguriCap-Bot/issues) |
+
+## 📄 Licencia
+
+Consulta [LICENSE.txt](LICENSE.txt) antes de modificar o redistribuir el proyecto.
+
+---
+
+<div align="center">
+  <strong>Gracias por usar OguriCap Bot 💚</strong><br>
+  Si te ayuda, considera dejar una ⭐ en GitHub.
+</div>
