@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/readme-hero.svg" width="100%" alt="OguriCap Bot: comandos, plugins y comunidad en WhatsApp"></p>
-
 <div align="center">
+
+<img src="frontend-next/public/oguricap-avatar.png" width="112" alt="Avatar de OguriCap Bot">
 
 # 🍙 OguriCap Bot
 
