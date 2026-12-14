@@ -69,7 +69,7 @@ El panel web es opcional y permite gestionar usuarios, grupos, plugins y activid
 | El panel no abre | Comprueba que se habilitó durante la configuración y revisa sus registros. |
 | Falló una actualización | Restaura una copia con `./oguricap.sh restore ARCHIVO`. |
 
-Más respuestas en [problemas frecuentes](docs/GUIA_COMPLETA.md#️-problemas-frecuentes). Para reportar un error, abre un [issue](https://github.com/nyxora-labs/OguriCap-Bot/issues) con los pasos y los registros sin datos privados.
+Más respuestas en [problemas frecuentes](docs/GUIA_COMPLETA.md#-problemas-frecuentes). Para reportar un error, abre un [issue](https://github.com/nyxora-labs/OguriCap-Bot/issues) con los pasos y los registros sin datos privados.
 
 ## 🤝 Participar
 
