@@ -1,106 +1,42 @@
 <div align="center">
-
 <img src="frontend-next/public/oguricap-avatar.png" width="112" alt="Avatar de OguriCap Bot">
-
-<h1>🍙 OGURICAP BOT</h1>
-
-<sub>✿ ᴄᴏᴍᴜɴɪᴅᴀᴅ　/　ᴄᴏᴍᴀɴᴅᴏꜱ　/　ᴄᴏɴᴛʀᴏʟ ✿</sub>
-
-<h3>Tu comunidad tiene su propio bot.</h3>
-
-<p>Un bot de WhatsApp con plugins para grupos, descargas, juegos y administración. Lo instalás, vinculás un dispositivo y elegís qué funciones usar.</p>
-
-<p><img alt="Node.js 20 o superior" src="https://img.shields.io/badge/Node.js-20%2B-2f8669?style=for-the-badge"> <a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=for-the-badge&label=release&color=d6a865"></a> <img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-8a6ba9?style=for-the-badge"></p>
-
-<a href="#instalar"><strong>INSTALAR ↗</strong></a>　·　<a href="#vincular"><strong>VINCULAR ↗</strong></a>　·　<a href="#comandos"><strong>VER COMANDOS ↗</strong></a>
-
+<h1>🍙 OguriCap Bot</h1>
+<p><strong>Un bot de WhatsApp que podés hacer tuyo.</strong></p>
+<p>Vinculá un dispositivo, activá plugins y administrá grupos, herramientas y juegos desde el chat.</p>
+<p><img src="https://img.shields.io/badge/Node.js-20%2B-2f8669?style=flat-square" alt="Node.js 20+"> <a href="https://github.com/nyxora-labs/OguriCap-Bot/releases"><img src="https://img.shields.io/github/v/release/nyxora-labs/OguriCap-Bot?style=flat-square&label=release&color=d6a865" alt="Releases"></a> <img src="https://img.shields.io/badge/license-MIT-8a6ba9?style=flat-square" alt="MIT"></p>
+<p><a href="#instalar">Instalar</a> · <a href="#vincular">Vincular WhatsApp</a> · <a href="#comandos">Ver comandos</a> · <a href="#panel">Panel web</a></p>
 <sub><a href="https://github.com/nyxora-labs">Part of Nyxora Labs</a></sub>
-
 </div>
 
 ---
 
-> [!IMPORTANT]
-> OguriCap usa WhatsApp Web como dispositivo vinculado. Es un proyecto independiente de WhatsApp y Meta. Nunca publiques `.env`, sesiones ni códigos de vinculación.
+<p align="center"><img src="assets/readme-chat.svg" width="100%" alt="Ejemplo ilustrativo de OguriCap respondiendo a un comando de menú"></p>
+<p align="center"><sub>Vista ilustrativa: el prefijo, las categorías y el aspecto exacto dependen de la configuración y los plugins.</sub></p>
 
-### ◌ VISTA RÁPIDA
+## Elegí cómo usarlo
 
-<table>
-<tr><td width="56%" valign="top">
-
-<strong>📱 En el chat</strong>
-
-<pre>👤  ‹prefijo›menu
-🍙  OguriCap · elige una categoría
-    ✿ herramientas  ✿ grupo  ✿ juegos</pre>
-
-<sub>Ejemplo de presentación. El prefijo y los comandos dependen de tu configuración y los plugins activos.</sub>
-
-</td><td width="44%" valign="top">
-
-<strong>⌁ La ruta</strong>
-
-<code>01</code> Instalar y configurar<br>
-<code>02</code> Vincular WhatsApp<br>
-<code>03</code> Abrir el menú en un chat<br>
-<code>04</code> Elegir plugins y administrar
-
-<a href="#instalar">Guía rápida ↓</a>
-
-</td></tr>
-</table>
-
-### ◌ IDENTIDAD DE OGURICAP
-
-<p align="center"><img src="frontend-next/public/oguricap-login.png" width="780" alt="Ilustración de OguriCap usada en el acceso al panel"></p>
-
-<sub>Ilustración usada en el acceso al panel. Más abajo encontrás cómo activarlo o usar únicamente el bot.</sub>
-
----
-
-## 00 — Qué podés hacer
-
-| Área | Incluye |
-|---|---|
-| 🛡️ Grupos | Moderación, bienvenidas, permisos y anti-enlaces |
-| 🧰 Herramientas | Búsquedas, traducción, letras y utilidades |
-| 📥 Descargas | Instagram, Facebook, Pinterest, Spotify y más |
-| 🎮 Diversión | Juegos, economía, niveles y contenido anime |
-| 🤖 IA | Chat y proveedores configurables mediante APIs |
-| 👥 Sub-bots | Creación y administración de instancias JadiBot |
-| 📊 Panel | Usuarios, plugins, grupos, alertas y actividad en tiempo real |
-| 🔐 Seguridad | JWT, cifrado, auditoría y control de dispositivos |
-| 💾 Datos | PostgreSQL, migraciones, respaldos y restauración |
-
-
+| Empezar con… | Lo que necesitás | Dónde seguir |
+| :-- | :-- | :-- |
+| 📱 Bot en Termux o Linux | Un dispositivo para vincular y una terminal | [Instalación](#instalar) → [Vinculación](#vincular) |
+| 🖥️ Bot con panel web | El mismo instalador; el panel es opcional | [Instalación](#instalar) → [Panel](#panel) |
+| 🧩 Tus propios comandos | Plugins JavaScript en `plugins/` | [Comandos](#comandos) y [carpeta de plugins](plugins/) |
 
 <a id="comandos"></a>
-## 01 — Prueba un comando
+## Probalo en el chat
 
-El prefijo puede variar según tu configuración. Sustituye `‹prefijo›` por el que usa tu bot:
+El prefijo lo elegís vos. Sustituí `‹prefijo›` por el de tu instalación.
 
-| En el chat | Qué ocurre |
-| :--- | :--- |
-| `‹prefijo›menu` | Abre el índice de funciones. También acepta `help` y `ayuda`. |
-| `‹prefijo›menu economia` | Abre directamente esa categoría. |
-| `‹prefijo›ping` | Muestra la respuesta y el tiempo de conexión. |
-| Responde a una imagen con `‹prefijo›sticker` | Convierte la imagen en sticker. Admite videos cortos. |
-| `‹prefijo›link` en un grupo | Comparte el enlace de invitación; el bot debe ser administrador. |
-| `‹prefijo›daily` en un grupo | Reclama la recompensa diaria si la economía está habilitada. |
+| Escribí… | Para… |
+| :-- | :-- |
+| `‹prefijo›menu` | Abrir las categorías habilitadas. |
+| `‹prefijo›ping` | Verificar que responde y consultar la latencia. |
+| Respondé a una imagen con `‹prefijo›sticker` | Crear un sticker a partir de esa imagen. |
+| `‹prefijo›link` en un grupo | Compartir la invitación, si el bot es administrador. |
 
-**Así se presenta el menú del propio bot:**
+Los comandos disponibles dependen de los plugins cargados. Explorá [el plugin del menú](plugins/main-menu.js) y [todos los plugins](plugins/) para ver el comportamiento de cada uno.
 
-```text
-╭══〔 ✦ OGURICAP · ECONOMÍA 〕══⊷
-│ ✿ Comandos de la categoría
-╰═════════════════════════════⊷
-
-> Regresa con ‹prefijo›menu
-```
-
-El ejemplo muestra el estilo del menú; los comandos visibles dependen de los plugins cargados. Puedes explorar el [plugin del menú](plugins/main-menu.js) y los [comandos disponibles](plugins/).
-
----
+> [!IMPORTANT]
+> OguriCap usa WhatsApp Web como dispositivo vinculado y es independiente de WhatsApp y Meta. Nunca publiques `.env`, sesiones ni códigos de vinculación.
 
 <a id="instalar"></a>
 ## 02 — Instalación
@@ -200,6 +136,7 @@ mkdir -p Sessions/Principal
 > [!WARNING]
 > Nunca compartas `Sessions/`, `.env`, respaldos ni códigos de vinculación.
 
+<a id="panel"></a>
 ## 04 — Panel web
 
 El configurador pregunta:
