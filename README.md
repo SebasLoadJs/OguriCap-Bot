@@ -1,6 +1,7 @@
 <div align="center">
   <a href="https://github.com/nyxora-labs"><img src="https://img.shields.io/badge/PART%20OF-NYXORA%20LABS-34285c?style=for-the-badge&logo=github&logoColor=c7b9ff" alt="Part of Nyxora Labs"></a><br><br>
-  <img src="https://files.catbox.moe/ezrsc9.jpg" width="260" alt="OguriCap Bot">
+  <img src="assets/readme-hero.svg" width="100%" alt="OguriCap Bot — messages in motion"><br><br>
+  <img src="https://files.catbox.moe/ezrsc9.jpg" width="112" alt="OguriCap Bot">
 
   # 🌟 OguriCap Bot
 
